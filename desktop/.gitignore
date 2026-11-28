@@ -1,0 +1,8 @@
+node_modules
+out
+dist
+dist-beta
+resources/bin
+NOTES.md
+*.log
+.DS_Store

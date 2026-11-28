@@ -1,0 +1,131 @@
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import log from "electron-log/main";
+import { CHANNELS, resolveChannel } from "./channels";
+import type { AppInfo } from "../shared/types";
+
+function readPackageChannel(): string | undefined {
+  try {
+    const raw = readFileSync(join(app.getAppPath(), "package.json"), "utf8");
+    return (JSON.parse(raw) as { channel?: string }).channel;
+  } catch {
+    return undefined;
+  }
+}
+
+const channel = resolveChannel({
+  requested: process.env.PICME_CHANNEL,
+  isPackaged: app.isPackaged,
+  packageChannel: readPackageChannel(),
+});
+const channelConfig = CHANNELS[channel];
+
+app.setName(channelConfig.name);
+app.setPath("userData", join(app.getPath("appData"), channelConfig.userData));
+
+log.transports.file.level = "info";
+log.info(`Starting ${channelConfig.name} ${app.getVersion()} (${channel})`);
+
+process.on("uncaughtException", (error) => log.error("uncaughtException", error));
+process.on("unhandledRejection", (reason) => log.error("unhandledRejection", reason));
+
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow(): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1180,
+    height: 800,
+    minWidth: 900,
+    minHeight: 620,
+    show: false,
+    backgroundColor: "#0b0d12",
+    title: channelConfig.name,
+    autoHideMenuBar: true,
+    icon: app.isPackaged
+      ? undefined
+      : join(app.getAppPath(), "assets", channelConfig.icon),
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  window.once("ready-to-show", () => window.show());
+  window.on("closed", () => {
+    if (mainWindow === window) mainWindow = null;
+  });
+  window.webContents.on("did-finish-load", () => log.info("renderer ready"));
+  window.webContents.on(
+    "did-fail-load",
+    (_event, code, description, url) =>
+      log.error("did-fail-load", code, description, url),
+  );
+
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event, url) => {
+    if (url !== window.webContents.getURL()) event.preventDefault();
+  });
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) {
+    void window.loadURL(devUrl).catch((error) => log.error("loadURL", error));
+  } else {
+    void window
+      .loadFile(join(__dirname, "../renderer/index.html"))
+      .catch((error) => log.error("loadFile", error));
+  }
+
+  return window;
+}
+
+function registerIpc(): void {
+  ipcMain.handle("app:info", (): AppInfo => {
+    log.info("app:info requested");
+    return {
+      name: app.getName(),
+      version: app.getVersion(),
+      channel,
+      platform: process.platform,
+      arch: process.arch,
+      isPackaged: app.isPackaged,
+    };
+  });
+
+  ipcMain.handle("app:openExternal", async (_event, url: unknown) => {
+    if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+      await shell.openExternal(url);
+    }
+  });
+}
+
+const gotLock = app.requestSingleInstanceLock();
+
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId(channelConfig.appUserModelId);
+    registerIpc();
+    mainWindow = createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        mainWindow = createWindow();
+      }
+    });
+  });
+}
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

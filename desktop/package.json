@@ -1,0 +1,49 @@
+{
+  "name": "picme-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PicMe Desktop — local pixel art generation",
+  "main": "./out/main/index.js",
+  "author": "Gabriel Santos Lima",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:beta": "cross-env PICME_CHANNEL=beta electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "dist": "npm run build && electron-builder",
+    "dist:beta": "npm run build && electron-builder --config electron-builder.beta.yml",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "icons": "node scripts/icons.mjs",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "electron-log": "^5.4.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "oxlint": "^1.95.0",
+    "png-to-ico": "^3.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  }
+}

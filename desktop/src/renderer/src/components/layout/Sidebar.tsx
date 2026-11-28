@@ -1,0 +1,79 @@
+import type { AppInfo } from "@shared/types";
+import { FiMessageSquare, FiPlus, FiSettings } from "react-icons/fi";
+import logo from "../../assets/logo.png";
+import { useI18n } from "../../hooks/useI18n";
+import { ChannelBadge } from "./ChannelBadge";
+
+type Props = {
+  appInfo: AppInfo | null;
+  onNewChat: () => void;
+  onOpenSettings: () => void;
+};
+
+export function Sidebar({ appInfo, onNewChat, onOpenSettings }: Props) {
+  const { t } = useI18n();
+
+  return (
+    <aside className="relative hidden w-[268px] shrink-0 flex-col border-r border-white/5 bg-white/[0.02] md:flex">
+      <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+        <img
+          src={logo}
+          alt=""
+          className="h-10 w-10 rounded-xl bg-white object-contain p-1 shadow-lg shadow-black/30"
+        />
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold tracking-tight text-white">
+            PicMe
+          </div>
+          <div className="truncate text-[11px] text-zinc-500">
+            {t("app.tagline")}
+          </div>
+        </div>
+      </div>
+
+      <div className="px-3">
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left text-[13px] font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.07]"
+        >
+          <FiPlus className="h-4 w-4" />
+          {t("sidebar.newChat")}
+        </button>
+      </div>
+
+      <div className="mt-7 flex-1 overflow-y-auto px-3">
+        <div className="px-2 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-600">
+          {t("sidebar.sessions")}
+        </div>
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-[12px] leading-relaxed text-zinc-500">
+          <FiMessageSquare className="h-4 w-4 shrink-0" />
+          <span>{t("sidebar.noSessions")}</span>
+        </div>
+      </div>
+
+      <div className="border-t border-white/5 px-4 py-4">
+        <div className="flex items-center justify-between text-[11px] text-zinc-500">
+          <span>{t("sidebar.footer")}</span>
+          <span className="tabular-nums">
+            {appInfo ? `v${appInfo.version}` : "…"}
+          </span>
+        </div>
+        <div className="mt-2 flex items-center gap-2 text-[10px] text-zinc-500">
+          <ChannelBadge channel={appInfo?.channel} />
+          <span className="truncate">
+            {appInfo ? `${appInfo.platform} · ${appInfo.arch}` : "…"}
+          </span>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="ml-auto rounded-md p-1 text-zinc-500 transition hover:bg-white/5 hover:text-zinc-300"
+            aria-label={t("topBar.settings")}
+          >
+            <FiSettings className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

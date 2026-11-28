@@ -1,0 +1,36 @@
+appId: com.picme.desktop
+productName: PicMe
+directories:
+  output: dist
+publish:
+  provider: github
+  owner: gabrielSantosLima
+  repo: picme
+files:
+  - "out/**/*"
+  - "package.json"
+  - "!**/*.map"
+asar: true
+win:
+  icon: assets/icon.ico
+  target:
+    - nsis
+    - portable
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: "${productName}-Setup-${version}.${ext}"
+portable:
+  artifactName: "${productName}-${version}-portable.${ext}"
+linux:
+  icon: assets/icon.png
+  category: Graphics
+  maintainer: Gabriel Santos Lima <noreply@picme.app>
+  target:
+    - AppImage
+    - deb
+appImage:
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+deb:
+  artifactName: "${productName}-${version}-${arch}.${ext}"

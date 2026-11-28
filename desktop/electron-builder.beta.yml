@@ -1,0 +1,11 @@
+extends: ./electron-builder.yml
+appId: com.picme.desktop.beta
+productName: PicMe Beta
+directories:
+  output: dist-beta
+extraMetadata:
+  channel: beta
+win:
+  icon: assets/icon-beta.ico
+linux:
+  icon: assets/icon-beta.png

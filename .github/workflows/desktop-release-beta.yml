@@ -1,0 +1,111 @@
+name: Desktop Release Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type"
+        required: true
+        default: prerelease
+        type: choice
+        options:
+          - prerelease
+          - premajor
+          - preminor
+          - prepatch
+      preid:
+        description: "Pre-release identifier"
+        required: false
+        default: beta
+        type: string
+      version:
+        description: "Explicit version (optional; overrides the bump type)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Resolve previous tag
+        id: prev
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match "desktop-v*" 2>/dev/null || echo "")
+          echo "tag=$PREV" >> "$GITHUB_OUTPUT"
+
+      - name: Bump package.json version
+        id: bump
+        working-directory: desktop
+        env:
+          BUMP: ${{ inputs.bump }}
+          PREID: ${{ inputs.preid }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION_INPUT" ]; then
+            npm version "$VERSION_INPUT" --no-git-tag-version
+          else
+            npm version "$BUMP" --preid "$PREID" --no-git-tag-version
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        working-directory: desktop
+        run: node scripts/release-notes.mjs "${{ steps.prev.outputs.tag }}" HEAD
+
+      - name: Commit and tag
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git add desktop/package.json desktop/package-lock.json
+          git commit -m "chore(release): desktop v$VERSION"
+          git tag "desktop-v$VERSION"
+          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "desktop-v$VERSION"
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          gh release create "desktop-v$VERSION" \
+            --title "PicMe Desktop Beta v$VERSION" \
+            --notes-file desktop/NOTES.md \
+            --prerelease
+
+  build:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop-build.yml
+    secrets: inherit
+    with:
+      tag: desktop-v${{ needs.release.outputs.version }}
+      config: "--config electron-builder.beta.yml"
