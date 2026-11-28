@@ -1,18 +1,28 @@
+import type {
+  GeneratedImage,
+  GenerationProgress,
+} from "@shared/types";
 import { create } from "zustand";
 
-export type ChatRole = "user" | "assistant";
+export type ChatKind = "text" | "generation" | "error";
 
 export type ChatMessage = {
   id: string;
-  role: ChatRole;
+  role: "user" | "assistant";
+  kind: ChatKind;
   text: string;
+  jobId?: string;
+  progress?: GenerationProgress;
+  image?: GeneratedImage;
 };
 
 type ChatState = {
   messages: ChatMessage[];
   draft: string;
   setDraft: (draft: string) => void;
-  send: (userText: string, replyText: string) => void;
+  addUser: (text: string) => string;
+  addGeneration: (jobId: string, text: string) => string;
+  updateGeneration: (jobId: string, patch: Partial<ChatMessage>) => void;
   newChat: () => void;
 };
 
@@ -27,14 +37,38 @@ export const useChatStore = create<ChatState>((set) => ({
   messages: [],
   draft: "",
   setDraft: (draft) => set({ draft }),
-  send: (userText, replyText) =>
+  addUser: (text) => {
+    const id = messageId();
     set((state) => ({
       draft: "",
       messages: [
         ...state.messages,
-        { id: messageId(), role: "user", text: userText },
-        { id: messageId(), role: "assistant", text: replyText },
+        { id, role: "user", kind: "text", text },
       ],
+    }));
+    return id;
+  },
+  addGeneration: (jobId, text) => {
+    const id = messageId();
+    set((state) => ({
+      messages: [
+        ...state.messages,
+        {
+          id,
+          role: "assistant",
+          kind: "generation",
+          text,
+          jobId,
+        },
+      ],
+    }));
+    return id;
+  },
+  updateGeneration: (jobId, patch) =>
+    set((state) => ({
+      messages: state.messages.map((message) =>
+        message.jobId === jobId ? { ...message, ...patch } : message,
+      ),
     })),
   newChat: () => set({ messages: [], draft: "" }),
 }));

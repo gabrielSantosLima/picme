@@ -24,7 +24,7 @@ export function TopBar({ appInfo, onOpenSettings }: Props) {
           {t("topBar.workspace")}
         </div>
         <span className="hidden rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] font-medium tracking-wide text-zinc-400 sm:inline">
-          {t("topBar.shell")}
+          {t("topBar.status")}
         </span>
       </div>
       <div className="flex items-center gap-2 sm:gap-3">

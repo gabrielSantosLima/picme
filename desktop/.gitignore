@@ -3,6 +3,7 @@ out
 dist
 dist-beta
 resources/bin
+.cache
 NOTES.md
 *.log
 .DS_Store

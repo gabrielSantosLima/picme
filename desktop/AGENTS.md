@@ -33,18 +33,38 @@ entities <- services <- useCases <- controllers <- IPC/preload <- renderer
 
 ```bash
 npm install
+npm run fetch:bin
 npm run dev
 npm run dev:beta
 npm run build
 npm run typecheck
 npm run lint
 npm test
+npm run smoke:ui -- --fake
+npm run smoke:ui -- --generate
 npm run icons
+npm run dist
+npm run dist:beta
 npm run dist:win
 npm run dist:linux
 ```
 
 Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
+
+## Local runtime
+
+- `scripts/fetch-bin.mjs` downloads the pinned sd.cpp build into
+  `resources/bin/<platform>-<arch>`. The folder is gitignored; `predev` and
+  `prebuild` run the script automatically.
+- The model is downloaded into the app's `userData/models/checkpoints` folder
+  and verified with SHA-256 before it is marked ready.
+- `PICME_FAKE_BACKEND=1` switches to a deterministic fake image, so the UI can
+  be tested without the 1.76 GB model.
+- `npm run smoke:ui -- --fake` prints the rendered UI text through the Electron
+  debugging protocol. Add `--generate` for a real generation, and
+  `--packaged` to test `dist/win-unpacked/PicMe.exe`.
+- Services: `StableDiffusionBackend` (sd-server process and HTTP client),
+  `ModelDownloader`, `HardwareProbe`, `ImageStore` and `SdServerClient`.
 
 ## Channels
 

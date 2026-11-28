@@ -1,16 +1,36 @@
 import { useEffect, type ReactNode } from "react";
-import type { AppInfo } from "@shared/types";
+import type { AppInfo, SystemStatus } from "@shared/types";
 import { FiGithub, FiGlobe, FiX } from "react-icons/fi";
 import { useI18n } from "../../hooks/useI18n";
 import { ChannelBadge } from "../layout/ChannelBadge";
 
 type Props = {
   appInfo: AppInfo | null;
+  systemStatus: SystemStatus | null;
   onClose: () => void;
 };
 
-export function SettingsDialog({ appInfo, onClose }: Props) {
+export function SettingsDialog({
+  appInfo,
+  systemStatus,
+  onClose,
+}: Props) {
   const { locale, setLocale, t } = useI18n();
+  const modelLabel = !systemStatus
+    ? "—"
+    : systemStatus.model.state === "ready"
+      ? t("settings.model.ready")
+      : systemStatus.model.state === "downloading"
+        ? t("settings.model.downloading")
+        : systemStatus.model.state === "verifying"
+          ? t("settings.model.verifying")
+          : systemStatus.model.state === "error"
+            ? t("settings.model.error")
+            : t("settings.model.missing");
+  const device =
+    systemStatus?.hardware?.gpu ??
+    systemStatus?.hardware?.cpu ??
+    "—";
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -100,6 +120,18 @@ export function SettingsDialog({ appInfo, onClose }: Props) {
                     : "…"
                 }
               />
+              <Row
+                label={t("settings.backend")}
+                value={
+                  systemStatus?.hardware?.backend === "vulkan"
+                    ? "Vulkan"
+                    : systemStatus?.hardware?.backend === "cpu"
+                      ? "CPU"
+                      : "—"
+                }
+              />
+              <Row label={t("settings.device")} value={device} />
+              <Row label={t("settings.model")} value={modelLabel} />
             </dl>
           </section>
 

@@ -16,6 +16,9 @@ win:
   target:
     - nsis
     - portable
+  extraResources:
+    - from: resources/bin/win32-x64
+      to: bin
 nsis:
   oneClick: false
   perMachine: false
@@ -30,6 +33,9 @@ linux:
   target:
     - AppImage
     - deb
+  extraResources:
+    - from: resources/bin/linux-x64
+      to: bin
 appImage:
   artifactName: "${productName}-${version}-${arch}.${ext}"
 deb:

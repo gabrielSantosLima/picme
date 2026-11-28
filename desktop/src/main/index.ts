@@ -1,9 +1,41 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  protocol,
+  shell,
+} from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import log from "electron-log/main";
-import { CHANNELS, resolveChannel } from "./channels";
 import type { AppInfo } from "../shared/types";
+import { CHANNELS, resolveChannel } from "./channels";
+import { GenerationController } from "./controllers/GenerationController";
+import { ModelController } from "./controllers/ModelController";
+import { SystemController } from "./controllers/SystemController";
+import { BinaryResolver } from "./domain/services/BinaryResolver";
+import { FakeBackend } from "./domain/services/FakeBackend";
+import { HardwareProbe } from "./domain/services/HardwareProbe";
+import { ImageStore } from "./domain/services/ImageStore";
+import { ModelDownloader } from "./domain/services/ModelDownloader";
+import { StableDiffusionBackend } from "./domain/services/StableDiffusionBackend";
+import { MODEL } from "./domain/services/modelManifest";
+import { DownloadModel } from "./domain/useCases/DownloadModel";
+import { GenerateImage } from "./domain/useCases/GenerateImage";
+import { GetSystemStatus } from "./domain/useCases/GetSystemStatus";
+import { registerDomainIpc } from "./ipc";
+import { registerImageProtocol } from "./protocol";
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "picme",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+    },
+  },
+]);
 
 function readPackageChannel(): string | undefined {
   try {
@@ -31,6 +63,12 @@ process.on("uncaughtException", (error) => log.error("uncaughtException", error)
 process.on("unhandledRejection", (reason) => log.error("unhandledRejection", reason));
 
 let mainWindow: BrowserWindow | null = null;
+
+function emit(channelName: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channelName, payload);
+  }
+}
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -81,7 +119,7 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
-function registerIpc(): void {
+function registerAppIpc(): void {
   ipcMain.handle("app:info", (): AppInfo => {
     log.info("app:info requested");
     return {
@@ -115,9 +153,70 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId(channelConfig.appUserModelId);
-    registerIpc();
+    registerAppIpc();
+
+    const userData = app.getPath("userData");
+    const fake = process.env.PICME_FAKE_BACKEND === "1";
+    const modelPath = join(
+      userData,
+      "models",
+      "checkpoints",
+      MODEL.fileName,
+    );
+    const binaryResolver = new BinaryResolver();
+    const hardwareProbe = new HardwareProbe();
+    const images = new ImageStore(join(userData, "images"));
+    const modelDownloader = new ModelDownloader({
+      path: modelPath,
+      url: MODEL.url,
+      size: MODEL.size,
+      sha256: MODEL.sha256,
+      fileName: MODEL.fileName,
+    });
+    const backend = fake
+      ? new FakeBackend()
+      : new StableDiffusionBackend({
+          binaryResolver,
+          hardwareProbe,
+          modelPath,
+          outputDir: join(userData, "server-output"),
+          log,
+        });
+
+    const getSystemStatus = new GetSystemStatus({
+      binaryResolver,
+      hardwareProbe,
+      modelDownloader,
+      fake,
+    });
+    const downloadModel = new DownloadModel(modelDownloader);
+    const generateImage = new GenerateImage({ backend, images });
+
+    const systemController = new SystemController({
+      getSystemStatus,
+      images,
+    });
+    const modelController = new ModelController({
+      downloadModel,
+      send: emit,
+    });
+    const generationController = new GenerationController({
+      generateImage,
+      send: emit,
+    });
+
+    registerDomainIpc({
+      system: systemController,
+      model: modelController,
+      generation: generationController,
+    });
+    registerImageProtocol(images);
+
     mainWindow = createWindow();
 
+    app.on("before-quit", () => {
+      void backend.stop();
+    });
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createWindow();

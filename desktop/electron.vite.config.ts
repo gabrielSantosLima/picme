@@ -10,8 +10,8 @@ function cspPlugin(): Plugin {
     transformIndexHtml(html, context) {
       const dev = Boolean(context.server);
       const csp = dev
-        ? "default-src 'self'; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* http://localhost:*"
-        : "default-src 'self'; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'";
+        ? "default-src 'self'; img-src 'self' file: data: blob: picme:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* http://localhost:*"
+        : "default-src 'self'; img-src 'self' file: data: blob: picme:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'";
       return html.replace(
         "<!-- CSP -->",
         `<meta http-equiv="Content-Security-Policy" content="${csp}" />`,
