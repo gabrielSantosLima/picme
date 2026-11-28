@@ -1,4 +1,4 @@
-import { ipcMain } from "electron";
+import { clipboard, ipcMain } from "electron";
 import type {
   GenerationParams,
   ImageSaveRequest,
@@ -24,4 +24,10 @@ export function registerDomainIpc(deps: {
   ipcMain.handle("image:save", (_event, request: ImageSaveRequest) =>
     deps.system.saveImage(request),
   );
+  ipcMain.handle("image:reveal", (_event, request: ImageSaveRequest) =>
+    deps.system.revealImage(request),
+  );
+  ipcMain.handle("clipboard:write", (_event, text: unknown) => {
+    if (typeof text === "string") clipboard.writeText(text);
+  });
 }

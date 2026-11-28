@@ -1,5 +1,6 @@
 import type {
   GeneratedImage,
+  GenerationParams,
   GenerationProgress,
 } from "@shared/types";
 import { create } from "zustand";
@@ -14,6 +15,8 @@ export type ChatMessage = {
   jobId?: string;
   progress?: GenerationProgress;
   image?: GeneratedImage;
+  params?: GenerationParams;
+  cancelled?: boolean;
 };
 
 type ChatState = {
@@ -21,7 +24,11 @@ type ChatState = {
   draft: string;
   setDraft: (draft: string) => void;
   addUser: (text: string) => string;
-  addGeneration: (jobId: string, text: string) => string;
+  addGeneration: (
+    jobId: string,
+    text: string,
+    params: GenerationParams,
+  ) => string;
   updateGeneration: (jobId: string, patch: Partial<ChatMessage>) => void;
   newChat: () => void;
 };
@@ -48,7 +55,7 @@ export const useChatStore = create<ChatState>((set) => ({
     }));
     return id;
   },
-  addGeneration: (jobId, text) => {
+  addGeneration: (jobId, text, params) => {
     const id = messageId();
     set((state) => ({
       messages: [
@@ -59,6 +66,7 @@ export const useChatStore = create<ChatState>((set) => ({
           kind: "generation",
           text,
           jobId,
+          params,
         },
       ],
     }));

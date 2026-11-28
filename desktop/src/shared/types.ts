@@ -67,6 +67,7 @@ export type GenerationProgress = {
   step: number | null;
   totalSteps: number | null;
   elapsedMs: number;
+  preview?: string;
 };
 
 export type GeneratedImage = {
@@ -78,6 +79,7 @@ export type GeneratedImage = {
   height: number;
   seed: number;
   params: GenerationParams;
+  elapsedMs: number;
   createdAt: number;
 };
 
@@ -117,6 +119,8 @@ export type PicmeApi = {
   ) => Promise<{ jobId: string }>;
   cancelGeneration: () => Promise<void>;
   saveImage: (request: ImageSaveRequest) => Promise<string | null>;
+  revealImage: (request: ImageSaveRequest) => Promise<void>;
+  copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   onModelProgress: (callback: (progress: ModelProgress) => void) => () => void;
   onGenerationProgress: (

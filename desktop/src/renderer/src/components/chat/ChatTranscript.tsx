@@ -1,10 +1,11 @@
 import type { GeneratedImage } from "@shared/types";
-import { FiDownload } from "react-icons/fi";
+import { FiRefreshCw } from "react-icons/fi";
 import { useEffect, useRef } from "react";
 import logo from "../../assets/logo.png";
 import { useI18n } from "../../hooks/useI18n";
 import type { MessageKey } from "../../i18n";
 import type { ChatMessage } from "../../store/chatStore";
+import { GenerationImageCard } from "./GenerationImageCard";
 
 const STAGE_KEYS: Record<string, MessageKey> = {
   starting: "chat.stage.starting",
@@ -21,9 +22,20 @@ const STAGE_KEYS: Record<string, MessageKey> = {
 type Props = {
   messages: ChatMessage[];
   onDownload: (image: GeneratedImage) => void;
+  onRegenerate: (image: GeneratedImage) => void;
+  onCopySeed: (image: GeneratedImage) => Promise<void>;
+  onReveal: (image: GeneratedImage) => void;
+  onRetry: (message: ChatMessage) => void;
 };
 
-export function ChatTranscript({ messages, onDownload }: Props) {
+export function ChatTranscript({
+  messages,
+  onDownload,
+  onRegenerate,
+  onCopySeed,
+  onReveal,
+  onRetry,
+}: Props) {
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -56,33 +68,44 @@ export function ChatTranscript({ messages, onDownload }: Props) {
                   PicMe
                 </div>
                 {message.kind === "error" ? (
-                  <div className="whitespace-pre-wrap rounded-2xl rounded-tl-md border border-red-400/20 bg-red-400/5 px-4 py-3 text-[13px] leading-relaxed text-red-300">
-                    {message.text}
-                  </div>
-                ) : message.image ? (
-                  <div className="overflow-hidden rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.03]">
-                    <img
-                      src={message.image.url}
-                      alt=""
-                      className="block max-h-[520px] w-full object-contain"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 px-3 py-2">
-                      <div className="text-[10px] text-zinc-500">
-                        {message.image.width}×{message.image.height} · seed{" "}
-                        {message.image.seed}
-                      </div>
+                  <div
+                    className={`whitespace-pre-wrap rounded-2xl rounded-tl-md border px-4 py-3 text-[13px] leading-relaxed ${
+                      message.cancelled
+                        ? "border-amber-400/20 bg-amber-400/5 text-amber-300"
+                        : "border-red-400/20 bg-red-400/5 text-red-300"
+                    }`}
+                  >
+                    <div>{message.text}</div>
+                    {message.params ? (
                       <button
                         type="button"
-                        onClick={() => onDownload(message.image as GeneratedImage)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[10px] text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07]"
+                        onClick={() => onRetry(message)}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[10px] text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07]"
                       >
-                        <FiDownload className="h-3 w-3" />
-                        {t("chat.download")}
+                        <FiRefreshCw className="h-3 w-3" />
+                        {t("chat.retry")}
                       </button>
-                    </div>
+                    ) : null}
                   </div>
+                ) : message.image ? (
+                  <GenerationImageCard
+                    image={message.image}
+                    onDownload={onDownload}
+                    onRegenerate={onRegenerate}
+                    onCopySeed={onCopySeed}
+                    onReveal={onReveal}
+                  />
                 ) : (
                   <div className="rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.03] px-4 py-3">
+                    {message.progress?.preview ? (
+                      <div className="mb-3 overflow-hidden rounded-xl border border-white/10 bg-black/20">
+                        <img
+                          src={message.progress.preview}
+                          alt=""
+                          className="block max-h-[320px] w-full object-contain opacity-80 blur-[1px]"
+                        />
+                      </div>
+                    ) : null}
                     <div className="flex items-center gap-2 text-[12px] text-zinc-300">
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-600 border-t-violet-400" />
                       {t("chat.generating")}

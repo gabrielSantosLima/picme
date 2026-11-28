@@ -41,7 +41,10 @@ npm run typecheck
 npm run lint
 npm test
 npm run smoke:ui -- --fake
-npm run smoke:ui -- --generate
+npm run smoke:ui -- --fake --options
+npm run smoke:ui -- --error
+npm run smoke:ui -- --cancel
+npm run smoke:ui -- --generate --result
 npm run icons
 npm run dist
 npm run dist:beta
@@ -61,8 +64,10 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
 - `PICME_FAKE_BACKEND=1` switches to a deterministic fake image, so the UI can
   be tested without the 1.76 GB model.
 - `npm run smoke:ui -- --fake` prints the rendered UI text through the Electron
-  debugging protocol. Add `--generate` for a real generation, and
-  `--packaged` to test `dist/win-unpacked/PicMe.exe`.
+  debugging protocol. `--options` checks the generation settings modal,
+  `--error` and `--cancel` check error/cancel with retry, `--download` checks
+  the first-run download, `--generate --result` checks the result actions, and
+  `--packaged` tests `dist/win-unpacked/PicMe.exe`.
 - Services: `StableDiffusionBackend` (sd-server process and HTTP client),
   `ModelDownloader`, `HardwareProbe`, `ImageStore` and `SdServerClient`.
 
@@ -79,8 +84,9 @@ development; packaged builds read `package.json.channel`.
 
 ## Milestones
 
-See `PLAN.md`. M0 is the scaffold and chat shell. The pixel-art pipeline is M5;
-do not add inference before M1.
+See `PLAN.md`. M0 is the scaffold, M1 the local inference core and M2 the chat
+UX. The pixel-art pipeline is M5; do not add M5 pipeline code before its
+milestone.
 
 ## Releases
 

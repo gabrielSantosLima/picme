@@ -1,6 +1,6 @@
 import { copyFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dialog } from "electron";
+import { dialog, shell } from "electron";
 import type {
   ImageSaveRequest,
   SystemStatus,
@@ -38,5 +38,16 @@ export class SystemController {
 
     await copyFile(source, result.filePath);
     return result.filePath;
+  }
+
+  async revealImage(request: ImageSaveRequest): Promise<void> {
+    const target = this.deps.images.resolve(
+      request.sessionId,
+      request.imageId,
+    );
+    if (!target || !existsSync(target)) {
+      throw new Error("Image not found.");
+    }
+    shell.showItemInFolder(target);
   }
 }

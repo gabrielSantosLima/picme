@@ -1,12 +1,14 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FiHash,
   FiMaximize2,
   FiSend,
   FiSliders,
   FiSquare,
+  FiX,
 } from "react-icons/fi";
 import { useI18n } from "../../hooks/useI18n";
+import type { GenerationOptions } from "../../store/generationStore";
 
 type Props = {
   value: string;
@@ -14,7 +16,15 @@ type Props = {
   onSend: () => void;
   generating: boolean;
   onCancel: () => void;
+  options: GenerationOptions;
+  onOptionsChange: (patch: Partial<GenerationOptions>) => void;
+  onResetOptions: () => void;
 };
+
+const SIZES = ["256x256", "384x384", "512x512", "512x768", "768x512"];
+const SAMPLERS = ["euler_a", "euler", "dpm++2m", "ddim"];
+const inputClass =
+  "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none transition focus:border-violet-400/50";
 
 export function Composer({
   value,
@@ -22,9 +32,14 @@ export function Composer({
   onSend,
   generating,
   onCancel,
+  options,
+  onOptionsChange,
+  onResetOptions,
 }: Props) {
   const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const canSend = value.trim().length > 0 && !generating;
 
   useEffect(() => {
@@ -34,9 +49,173 @@ export function Composer({
     element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
   }, [value]);
 
+  useEffect(() => {
+    if (optionsOpen) panelRef.current?.scrollTo({ top: 0 });
+  }, [optionsOpen]);
+
+  const send = () => {
+    if (!canSend) return;
+    setOptionsOpen(false);
+    onSend();
+  };
+
   return (
     <div className="shrink-0 px-4 pb-4 sm:px-6 sm:pb-6">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl">
+        {optionsOpen ? (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onMouseDown={() => setOptionsOpen(false)}
+          >
+            <div
+              ref={panelRef}
+              onMouseDown={(event) => event.stopPropagation()}
+              className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#11141c] p-4 shadow-2xl shadow-black/60"
+            >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
+                {t("composer.options")}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen(false)}
+                aria-label={t("composer.close")}
+                className="rounded-lg p-1 text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200"
+              >
+                <FiX className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("composer.size")}>
+                <select
+                  value={`${options.width}x${options.height}`}
+                  onChange={(event) => {
+                    const [width, height] = event.target.value
+                      .split("x")
+                      .map(Number);
+                    onOptionsChange({ width, height });
+                  }}
+                  className={inputClass}
+                >
+                  {SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {size.replace("x", " × ")}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field
+                label={`${t("composer.steps")} · ${options.steps}`}
+              >
+                <input
+                  type="range"
+                  min={4}
+                  max={30}
+                  step={1}
+                  value={options.steps}
+                  onChange={(event) =>
+                    onOptionsChange({
+                      steps: Number(event.target.value),
+                    })
+                  }
+                  className="w-full accent-violet-500"
+                />
+              </Field>
+
+              <Field label={`${t("composer.cfg")} · ${options.cfgScale}`}>
+                <input
+                  type="range"
+                  min={1}
+                  max={12}
+                  step={0.5}
+                  value={options.cfgScale}
+                  onChange={(event) =>
+                    onOptionsChange({
+                      cfgScale: Number(event.target.value),
+                    })
+                  }
+                  className="w-full accent-violet-500"
+                />
+              </Field>
+
+              <Field label={t("composer.sampler")}>
+                <select
+                  value={options.sampler}
+                  onChange={(event) =>
+                    onOptionsChange({ sampler: event.target.value })
+                  }
+                  className={inputClass}
+                >
+                  {SAMPLERS.map((sampler) => (
+                    <option key={sampler} value={sampler}>
+                      {sampler}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label={t("composer.seed")}>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min={-1}
+                    value={options.seed}
+                    onChange={(event) =>
+                      onOptionsChange({
+                        seed:
+                          event.target.value === ""
+                            ? -1
+                            : Number(event.target.value),
+                      })
+                    }
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onOptionsChange({ seed: -1 })}
+                    className="shrink-0 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[11px] text-zinc-300 transition hover:border-white/20"
+                  >
+                    {t("composer.random")}
+                  </button>
+                </div>
+              </Field>
+
+              <Field label={t("composer.negative")}>
+                <input
+                  type="text"
+                  value={options.negativePrompt}
+                  onChange={(event) =>
+                    onOptionsChange({
+                      negativePrompt: event.target.value,
+                    })
+                  }
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={onResetOptions}
+                className="rounded-lg px-1.5 py-1 text-[11px] text-zinc-500 transition hover:text-zinc-300"
+              >
+                {t("composer.reset")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen(false)}
+                className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] text-zinc-300 transition hover:border-white/20"
+              >
+                {t("composer.close")}
+              </button>
+            </div>
+            </div>
+          </div>
+        ) : null}
+
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2 shadow-2xl shadow-black/30 backdrop-blur">
           <textarea
             ref={textareaRef}
@@ -51,7 +230,7 @@ export function Composer({
                 !generating
               ) {
                 event.preventDefault();
-                if (canSend) onSend();
+                send();
               }
             }}
             placeholder={t("composer.placeholder")}
@@ -59,9 +238,27 @@ export function Composer({
           />
           <div className="flex items-center gap-2 px-1 pb-1 pt-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-              <Option icon={<FiMaximize2 />} label={t("composer.size")} />
-              <Option icon={<FiSliders />} label={t("composer.steps")} />
-              <Option icon={<FiHash />} label={t("composer.seed")} />
+              <OptionButton
+                icon={<FiMaximize2 />}
+                label={`${options.width}×${options.height}`}
+                onClick={() => setOptionsOpen((open) => !open)}
+              />
+              <OptionButton
+                icon={<FiSliders />}
+                label={t("composer.stepsValue", {
+                  steps: options.steps,
+                })}
+                onClick={() => setOptionsOpen((open) => !open)}
+              />
+              <OptionButton
+                icon={<FiHash />}
+                label={
+                  options.seed < 0
+                    ? t("composer.random")
+                    : String(options.seed)
+                }
+                onClick={() => setOptionsOpen((open) => !open)}
+              />
             </div>
             {generating ? (
               <button
@@ -75,9 +272,7 @@ export function Composer({
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  if (canSend) onSend();
-                }}
+                onClick={send}
                 disabled={!canSend}
                 className="flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 via-violet-500 to-pink-500 px-3.5 py-2 text-[12px] font-semibold text-white shadow-lg shadow-violet-900/30 transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -95,11 +290,40 @@ export function Composer({
   );
 }
 
-function Option({ icon, label }: { icon: ReactNode; label: string }) {
+function OptionButton({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-2 py-1 text-[10px] text-zinc-500">
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-2 py-1 text-[10px] text-zinc-500 transition hover:border-white/15 hover:text-zinc-300"
+    >
       {icon}
       {label}
-    </span>
+    </button>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+        {label}
+      </span>
+      {children}
+    </label>
   );
 }

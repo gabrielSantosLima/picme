@@ -8,11 +8,13 @@ export type BackendProgress = {
   step: number | null;
   totalSteps: number | null;
   elapsedMs: number;
+  preview?: string;
 };
 
 export type BackendResult = {
   png: Buffer;
   seed: number;
+  elapsedMs: number;
 };
 
 export type BackendStatus = {

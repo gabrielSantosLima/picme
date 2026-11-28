@@ -3,8 +3,13 @@ import { execFileSync, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const fake = process.argv.includes("--fake");
+const errorMode = process.argv.includes("--error");
+const cancelMode = process.argv.includes("--cancel");
+const fake =
+  process.argv.includes("--fake") || errorMode || cancelMode;
 const packaged = process.argv.includes("--packaged");
+const slow = process.argv.includes("--slow") || cancelMode;
+const failOnce = process.argv.includes("--fail-once") || errorMode;
 const port = 9222 + Math.floor(Math.random() * 200);
 const electron = packaged
   ? resolve(
@@ -28,6 +33,8 @@ const child = spawn(
       ...process.env,
       ...(packaged ? { PICME_CHANNEL: "development" } : {}),
       ...(fake ? { PICME_FAKE_BACKEND: "1" } : {}),
+      ...(slow ? { PICME_FAKE_SLOW: "1" } : {}),
+      ...(failOnce ? { PICME_FAKE_FAIL_ONCE: "1" } : {}),
     },
     stdio: "ignore",
     windowsHide: true,
@@ -90,6 +97,82 @@ function evaluate(webSocketUrl, expression) {
   });
 }
 
+async function fillPrompt(webSocketUrl, prompt) {
+  return evaluate(
+    webSocketUrl,
+    `(() => {
+      const textarea = document.querySelector("textarea");
+      if (!textarea) return false;
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value",
+      ).set;
+      setter.call(textarea, ${JSON.stringify(prompt)});
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      return textarea.value;
+    })()`,
+  );
+}
+
+async function clickText(webSocketUrl, pattern) {
+  return evaluate(
+    webSocketUrl,
+    `(() => {
+      const button = [...document.querySelectorAll("button")].find((item) =>
+        new RegExp(${JSON.stringify(pattern.source)}, "i").test(
+          item.textContent ?? "",
+        ),
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`,
+  );
+}
+
+async function waitForText(webSocketUrl, pattern, label, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const text = await evaluate(webSocketUrl, "document.body.innerText");
+    if (pattern.test(text)) return text;
+    await sleep(500);
+  }
+  throw new Error(`${label} did not appear.`);
+}
+
+async function waitForImage(
+  webSocketUrl,
+  exclude = "",
+  timeoutMs = 180_000,
+) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = JSON.parse(
+      await evaluate(
+        webSocketUrl,
+        `(() => {
+          const image = [...document.querySelectorAll("img")].find(
+            (item) =>
+              item.src.startsWith("picme://") &&
+              item.src !== ${JSON.stringify(exclude)},
+          );
+          return JSON.stringify({
+            image: image?.src ?? "",
+            width: image?.naturalWidth ?? 0,
+            failed: /Falha na geração|Generation failed/.test(
+              document.body.innerText,
+            ),
+          });
+        })()`,
+      ),
+    );
+    if (state.image && state.width > 0) return state.image;
+    if (state.failed) throw new Error("Generation failed.");
+    await sleep(500);
+  }
+  throw new Error("The image did not appear.");
+}
+
 try {
   const webSocketUrl = await waitForPage();
   let text = "";
@@ -112,6 +195,109 @@ try {
     await sleep(500);
   }
   console.log(text.replace(/\s+/g, " ").trim().slice(0, 800));
+
+  if (process.argv.includes("--options")) {
+    const opened = await evaluate(
+      webSocketUrl,
+      `(() => {
+        const chip = [...document.querySelectorAll("button")].find((item) =>
+          /512×512|512 × 512/.test(item.textContent ?? ""),
+        );
+        if (!chip) return false;
+        chip.click();
+        return true;
+      })()`,
+    );
+    await sleep(500);
+    const panelText = await evaluate(webSocketUrl, "document.body.innerText");
+    const visible =
+      /configurações de geração|generation settings/i.test(panelText);
+    console.log("options opened", opened);
+    console.log("options visible", visible);
+    if (!visible) {
+      throw new Error("The generation options panel did not open.");
+    }
+
+    const changed = await evaluate(
+      webSocketUrl,
+      `(() => {
+        const setNative = (element, value) => {
+          const setter = Object.getOwnPropertyDescriptor(
+            element.constructor.prototype,
+            "value",
+          ).set;
+          setter.call(element, value);
+          element.dispatchEvent(new Event("input", { bubbles: true }));
+          element.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        const ranges = [...document.querySelectorAll('input[type="range"]')];
+        const numbers = [...document.querySelectorAll('input[type="number"]')];
+        if (ranges[0]) setNative(ranges[0], "8");
+        if (numbers[0]) setNative(numbers[0], "1234");
+        return JSON.stringify({
+          steps: ranges[0]?.value ?? "",
+          seed: numbers[0]?.value ?? "",
+        });
+      })()`,
+    );
+    console.log("options changed", changed);
+
+    await clickText(webSocketUrl, /Fechar|Close/);
+  }
+
+  if (errorMode) {
+    await fillPrompt(webSocketUrl, "[fail] a green slime");
+    await clickText(webSocketUrl, /Gerar|Generate/);
+    await waitForText(
+      webSocketUrl,
+      /Tentar de novo|Try again/,
+      "Error card",
+      30_000,
+    );
+    const retried = await clickText(
+      webSocketUrl,
+      /Tentar de novo|Try again/,
+    );
+    console.log("error retry clicked", retried);
+    if (!retried) {
+      throw new Error("The retry button was not found.");
+    }
+    const image = await waitForImage(webSocketUrl);
+    console.log("error retry image", image);
+  }
+
+  if (cancelMode) {
+    await fillPrompt(webSocketUrl, "a green slime");
+    await clickText(webSocketUrl, /Gerar|Generate/);
+    await waitForText(
+      webSocketUrl,
+      /Gerando|Generating/,
+      "Generation start",
+      15_000,
+    );
+    await sleep(800);
+    const stopped = await clickText(webSocketUrl, /Parar|Stop/);
+    console.log("stop clicked", stopped);
+    if (!stopped) {
+      throw new Error("The stop button was not found.");
+    }
+    await waitForText(
+      webSocketUrl,
+      /Geração cancelada|Generation cancelled/,
+      "Cancel message",
+      30_000,
+    );
+    const retried = await clickText(
+      webSocketUrl,
+      /Tentar de novo|Try again/,
+    );
+    console.log("cancel retry clicked", retried);
+    if (!retried) {
+      throw new Error("The retry button was not found after cancel.");
+    }
+    const image = await waitForImage(webSocketUrl);
+    console.log("cancel retry image", image);
+  }
 
   if (process.argv.includes("--download")) {
     const clicked = await evaluate(
@@ -187,6 +373,7 @@ try {
     console.log("clicked", clicked);
 
     let imageUrl = "";
+    let sawPreview = false;
     for (let attempt = 0; attempt < 360; attempt += 1) {
       const state = JSON.parse(
         await evaluate(
@@ -199,6 +386,9 @@ try {
               image: image?.src ?? "",
               width: image?.naturalWidth ?? 0,
               complete: image?.complete ?? false,
+              preview: Boolean(
+                document.querySelector('img[src^="data:image/png"]'),
+              ),
               failed: /Falha na geração|Generation failed/.test(
                 document.body.innerText,
               ),
@@ -207,6 +397,7 @@ try {
           })()`,
         ),
       );
+      if (state.preview) sawPreview = true;
       if (state.image && state.width > 0) {
         imageUrl = state.image;
         console.log("image width", state.width);
@@ -221,8 +412,47 @@ try {
       await sleep(500);
     }
 
+    console.log("preview seen", sawPreview);
     if (!imageUrl) throw new Error("Generation did not produce an image.");
     console.log("image", imageUrl);
+
+    if (process.argv.includes("--options")) {
+      const body = await evaluate(webSocketUrl, "document.body.innerText");
+      const applied =
+        /8 steps/i.test(body) && /seed 1234/i.test(body);
+      console.log("options applied", applied);
+      if (!applied) {
+        throw new Error("The generation options were not applied.");
+      }
+    }
+
+    if (process.argv.includes("--result")) {
+      const body = await evaluate(webSocketUrl, "document.body.innerText");
+      const actions = {
+        download: /Baixar PNG|Download PNG/i.test(body),
+        regenerate: /Gerar de novo|Regenerate/i.test(body),
+        copy: /Copiar seed|Copy seed/i.test(body),
+        reveal: /Mostrar na pasta|Show in folder/i.test(body),
+      };
+      console.log("result actions", JSON.stringify(actions));
+      if (!Object.values(actions).every(Boolean)) {
+        throw new Error("One or more result actions are missing.");
+      }
+
+      const copiedClick = await clickText(
+        webSocketUrl,
+        /Copiar seed|Copy seed/,
+      );
+      await waitForText(webSocketUrl, /Copiado|Copied/, "Copied label", 5000);
+      console.log("copy clicked", copiedClick);
+
+      const regeneratedClick = await clickText(
+        webSocketUrl,
+        /Gerar de novo|Regenerate/,
+      );
+      const nextImage = await waitForImage(webSocketUrl, imageUrl);
+      console.log("regenerated", regeneratedClick, nextImage);
+    }
   }
 } finally {
   if (process.platform === "win32" && child.pid) {

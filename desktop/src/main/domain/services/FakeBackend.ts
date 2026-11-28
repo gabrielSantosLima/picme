@@ -37,7 +37,11 @@ const STAGES: Omit<BackendProgress, "elapsedMs">[] = [
   { stage: "encoding", step: null, totalSteps: null },
 ];
 
+const FAKE_PREVIEW = `data:image/png;base64,${FAKE_PNG_BASE64}`;
+
 export class FakeBackend implements ImageBackend {
+  private failedOnce = false;
+
   async start(): Promise<void> {}
 
   async generate(
@@ -46,13 +50,38 @@ export class FakeBackend implements ImageBackend {
     signal: AbortSignal,
   ): Promise<BackendResult> {
     const started = Date.now();
+    const slow = process.env.PICME_FAKE_SLOW === "1";
+    const alwaysFail = process.env.PICME_FAKE_FAIL === "1";
+    const failOnce = process.env.PICME_FAKE_FAIL_ONCE === "1";
+    const promptFails = params.prompt.includes("[fail]");
+    const shouldFail =
+      alwaysFail ||
+      (promptFails && (!failOnce || !this.failedOnce));
+
     for (const stage of STAGES) {
-      await sleep(180, signal);
-      onProgress({ ...stage, elapsedMs: Date.now() - started });
+      if (
+        shouldFail &&
+        stage.stage === "sampling" &&
+        stage.step === 2
+      ) {
+        this.failedOnce = true;
+        throw new Error("Simulated generation failure.");
+      }
+
+      await sleep(slow ? 800 : 180, signal);
+      onProgress({
+        ...stage,
+        elapsedMs: Date.now() - started,
+        ...(stage.stage === "sampling" && stage.step === 2
+          ? { preview: FAKE_PREVIEW }
+          : {}),
+      });
     }
+
     return {
       png: Buffer.from(FAKE_PNG_BASE64, "base64"),
       seed: params.seed >= 0 ? params.seed : 424242,
+      elapsedMs: Date.now() - started,
     };
   }
 

@@ -57,9 +57,11 @@ export class StableDiffusionBackend implements ImageBackend {
   private apiKey: string | null = null;
   private backend: Backend = "cpu";
   private backendDevice = "cpu";
+  private previewMode: "none" | "proj" | "tae" | "vae" = "none";
   private running = false;
   private stopping = false;
   private activeJobId: string | null = null;
+  private lastPreviewAt = 0;
   private readonly logs: string[] = [];
 
   constructor(
@@ -168,8 +170,14 @@ export class StableDiffusionBackend implements ImageBackend {
         );
       }
       try {
-        await this.client?.capabilities();
-        this.options.log.info("sd-server is ready");
+        const capabilities = (await this.client?.capabilities()) as
+          | { preview_modes?: string[] }
+          | undefined;
+        const modes = capabilities?.preview_modes ?? [];
+        this.previewMode = modes.includes("proj") ? "proj" : "none";
+        this.options.log.info(
+          `sd-server is ready (preview ${this.previewMode})`,
+        );
         return;
       } catch {
         await delay(1000);
@@ -197,7 +205,8 @@ export class StableDiffusionBackend implements ImageBackend {
         sample_steps: params.steps,
         guidance: { txt_cfg: params.cfgScale },
       },
-      preview: "none",
+      preview: this.previewMode,
+      preview_interval: 1,
       output_format: "png",
       embed_image_metadata: true,
     };
@@ -229,6 +238,7 @@ export class StableDiffusionBackend implements ImageBackend {
 
     const jobId = await this.submit(params);
     this.activeJobId = jobId;
+    this.lastPreviewAt = 0;
     const started = Date.now();
 
     try {
@@ -248,6 +258,7 @@ export class StableDiffusionBackend implements ImageBackend {
           return {
             png: Buffer.from(base64, "base64"),
             seed: job.result?.seed ?? params.seed,
+            elapsedMs: Date.now() - started,
           };
         }
         if (job.status === "failed") {
@@ -257,11 +268,19 @@ export class StableDiffusionBackend implements ImageBackend {
           throw new CancelledError();
         }
 
+        const now = Date.now();
+        const preview =
+          job.preview?.b64_json && now - this.lastPreviewAt > 700
+            ? `data:image/png;base64,${job.preview.b64_json}`
+            : undefined;
+        if (preview) this.lastPreviewAt = now;
+
         onProgress({
           stage: job.progress?.stage ?? "working",
           step: job.progress?.completed ?? null,
           totalSteps: job.progress?.total ?? null,
           elapsedMs: job.progress?.elapsed_ms ?? 0,
+          ...(preview ? { preview } : {}),
         });
         await delay(300);
       }

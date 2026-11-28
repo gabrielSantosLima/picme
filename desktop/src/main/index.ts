@@ -215,6 +215,9 @@ if (!gotLock) {
     mainWindow = createWindow();
 
     app.on("before-quit", () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.session.flushStorageData();
+      }
       void backend.stop();
     });
     app.on("activate", () => {

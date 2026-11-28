@@ -46,6 +46,10 @@ const api: PicmeApi = {
     ipcRenderer.invoke("generation:cancel") as Promise<void>,
   saveImage: (request: ImageSaveRequest) =>
     ipcRenderer.invoke("image:save", request) as Promise<string | null>,
+  revealImage: (request: ImageSaveRequest) =>
+    ipcRenderer.invoke("image:reveal", request) as Promise<void>,
+  copyText: (text: string) =>
+    ipcRenderer.invoke("clipboard:write", text) as Promise<void>,
   openExternal: (url) =>
     ipcRenderer.invoke("app:openExternal", url) as Promise<void>,
   onModelProgress: (callback: (progress: ModelProgress) => void) =>

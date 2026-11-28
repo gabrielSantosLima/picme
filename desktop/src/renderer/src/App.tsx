@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type {
   AppInfo,
   GeneratedImage,
+  GenerationParams,
   ModelProgress,
 } from "@shared/types";
 import { ChatTranscript } from "./components/chat/ChatTranscript";
@@ -14,18 +15,9 @@ import { SetupScreen } from "./components/setup/SetupScreen";
 import { useI18n } from "./hooks/useI18n";
 import { useSystemStatus } from "./hooks/useSystemStatus";
 import { translate } from "./i18n";
-import { useChatStore } from "./store/chatStore";
+import { useChatStore, type ChatMessage } from "./store/chatStore";
+import { useGenerationStore } from "./store/generationStore";
 import { useUiStore } from "./store/uiStore";
-
-const DEFAULT_PARAMS = {
-  negativePrompt: "",
-  width: 512,
-  height: 512,
-  steps: 20,
-  cfgScale: 7,
-  seed: -1,
-  sampler: "euler_a",
-};
 
 export default function App() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
@@ -41,6 +33,9 @@ export default function App() {
   const addUser = useChatStore((state) => state.addUser);
   const addGeneration = useChatStore((state) => state.addGeneration);
   const newChat = useChatStore((state) => state.newChat);
+  const options = useGenerationStore((state) => state.options);
+  const setOptions = useGenerationStore((state) => state.setOptions);
+  const resetOptions = useGenerationStore((state) => state.reset);
   const settingsOpen = useUiStore((state) => state.settingsOpen);
   const setSettingsOpen = useUiStore((state) => state.setSettingsOpen);
 
@@ -96,7 +91,8 @@ export default function App() {
     const offError = window.picme.onGenerationError((error) => {
       const locale = useUiStore.getState().locale;
       useChatStore.getState().updateGeneration(error.jobId, {
-        kind: error.cancelled ? "text" : "error",
+        kind: "error",
+        cancelled: error.cancelled,
         text: error.cancelled
           ? translate(locale, "chat.cancelled")
           : error.message,
@@ -113,28 +109,30 @@ export default function App() {
     };
   }, [refresh, setStatus]);
 
-  const handleSend = async () => {
-    const text = draft.trim();
-    if (!text || generating) return;
-
+  const runGeneration = async (params: GenerationParams) => {
+    if (generating) return;
     const jobId = crypto.randomUUID();
-    addUser(text);
-    addGeneration(jobId, t("chat.generating"));
+    addGeneration(jobId, t("chat.generating"), params);
     setGenerating(true);
 
     try {
-      await window.picme.startGeneration(
-        { ...DEFAULT_PARAMS, prompt: text },
-        jobId,
-      );
+      await window.picme.startGeneration(params, jobId);
     } catch (error) {
       useChatStore.getState().updateGeneration(jobId, {
         kind: "error",
+        cancelled: false,
         text: error instanceof Error ? error.message : String(error),
         progress: undefined,
       });
       setGenerating(false);
     }
+  };
+
+  const handleSend = () => {
+    const text = draft.trim();
+    if (!text || generating) return;
+    addUser(text);
+    void runGeneration({ ...options, prompt: text });
   };
 
   const handleCancel = () => {
@@ -146,6 +144,26 @@ export default function App() {
       sessionId: image.sessionId,
       imageId: image.id,
     });
+  };
+
+  const handleRegenerate = (image: GeneratedImage) => {
+    if (generating) return;
+    void runGeneration({ ...image.params, seed: -1 });
+  };
+
+  const handleCopySeed = (image: GeneratedImage) =>
+    window.picme.copyText(String(image.seed));
+
+  const handleReveal = (image: GeneratedImage) => {
+    void window.picme.revealImage({
+      sessionId: image.sessionId,
+      imageId: image.id,
+    });
+  };
+
+  const handleRetry = (message: ChatMessage) => {
+    if (!message.params || generating) return;
+    void runGeneration(message.params);
   };
 
   const handleDownloadModel = () => {
@@ -209,6 +227,10 @@ export default function App() {
               <ChatTranscript
                 messages={messages}
                 onDownload={handleDownload}
+                onRegenerate={handleRegenerate}
+                onCopySeed={handleCopySeed}
+                onReveal={handleReveal}
+                onRetry={handleRetry}
               />
             )}
             <Composer
@@ -217,6 +239,9 @@ export default function App() {
               onSend={handleSend}
               generating={generating}
               onCancel={handleCancel}
+              options={options}
+              onOptionsChange={setOptions}
+              onResetOptions={resetOptions}
             />
           </>
         ) : (

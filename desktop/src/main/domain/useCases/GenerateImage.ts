@@ -44,6 +44,7 @@ export class GenerateImage {
       height: params.height,
       seed: result.seed,
       params,
+      elapsedMs: result.elapsedMs,
       createdAt: Date.now(),
     };
   }
