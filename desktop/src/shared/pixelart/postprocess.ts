@@ -214,6 +214,121 @@ export function downscale(
   return downscaleArea(image, width, height);
 }
 
+export function upscaleNearest(
+  image: RgbaImage,
+  factor: number,
+): RgbaImage {
+  const scale = Math.max(1, Math.trunc(factor));
+  if (scale === 1) return cloneImage(image);
+
+  const out = createImage(image.width * scale, image.height * scale);
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      setPixel(
+        out,
+        x,
+        y,
+        getPixel(
+          image,
+          Math.floor(x / scale),
+          Math.floor(y / scale),
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+export function makeSeamless(
+  image: RgbaImage,
+  radius = 2,
+): RgbaImage {
+  const out = cloneImage(image);
+  const band = Math.max(1, Math.min(radius, Math.floor(image.width / 4)));
+
+  for (let y = 0; y < image.height; y += 1) {
+    for (let d = 0; d < band; d += 1) {
+      const left = getPixel(out, d, y);
+      const right = getPixel(out, image.width - 1 - d, y);
+      const mixed = [
+        Math.round((left[0] + right[0]) / 2),
+        Math.round((left[1] + right[1]) / 2),
+        Math.round((left[2] + right[2]) / 2),
+        Math.round((left[3] + right[3]) / 2),
+      ];
+      setPixel(out, d, y, mixed);
+      setPixel(out, image.width - 1 - d, y, mixed);
+    }
+  }
+
+  for (let x = 0; x < image.width; x += 1) {
+    for (let d = 0; d < band; d += 1) {
+      const top = getPixel(out, x, d);
+      const bottom = getPixel(out, x, image.height - 1 - d);
+      const mixed = [
+        Math.round((top[0] + bottom[0]) / 2),
+        Math.round((top[1] + bottom[1]) / 2),
+        Math.round((top[2] + bottom[2]) / 2),
+        Math.round((top[3] + bottom[3]) / 2),
+      ];
+      setPixel(out, x, d, mixed);
+      setPixel(out, x, image.height - 1 - d, mixed);
+    }
+  }
+
+  return out;
+}
+
+export function composeTileset(
+  tile: RgbaImage,
+  options: {
+    columns?: number;
+    rows?: number;
+    spacing?: number;
+    margin?: number;
+  } = {},
+): RgbaImage {
+  const columns = Math.max(1, options.columns ?? 3);
+  const rows = Math.max(1, options.rows ?? 3);
+  const spacing = Math.max(0, options.spacing ?? 0);
+  const margin = Math.max(0, options.margin ?? 0);
+  const width =
+    margin * 2 + columns * tile.width + (columns - 1) * spacing;
+  const height =
+    margin * 2 + rows * tile.height + (rows - 1) * spacing;
+  const sheet = createImage(width, height);
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const offsetX =
+        margin + column * (tile.width + spacing);
+      const offsetY = margin + row * (tile.height + spacing);
+      for (let y = 0; y < tile.height; y += 1) {
+        for (let x = 0; x < tile.width; x += 1) {
+          setPixel(
+            sheet,
+            offsetX + x,
+            offsetY + y,
+            getPixel(tile, x, y),
+          );
+        }
+      }
+    }
+  }
+
+  return sheet;
+}
+
+export function tilesetMetadata(tile: RgbaImage, spacing = 0, margin = 0) {
+  return {
+    tileSize: tile.width,
+    spacing,
+    margin,
+    columns: 3,
+    rows: 3,
+  };
+}
+
 export function extractPalette(
   image: RgbaImage,
   maxColors: number,
@@ -695,6 +810,17 @@ export function postProcess(
 
   if (postprocess.outline) {
     result = addOutline(result);
+  }
+
+  if (postprocess.background === "seamless") {
+    result = makeSeamless(result, 2);
+  }
+
+  if (recipe.generation.upscale !== "none") {
+    result = upscaleNearest(
+      result,
+      recipe.generation.upscale === "4x" ? 4 : 2,
+    );
   }
 
   return result;

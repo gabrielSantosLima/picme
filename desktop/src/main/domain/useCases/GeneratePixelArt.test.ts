@@ -156,6 +156,22 @@ describe("GeneratePixelArt", () => {
     expect(script).toContain(`seed = ${result.images[0].seed}`);
   });
 
+  it("adds a tileset atlas for tile recipes", async () => {
+    const { useCase, runDgl } = setup(1);
+
+    const result = await useCase.execute(
+      "session-tile",
+      params({ assetType: "tile", prompt: "stone floor" }),
+      () => undefined,
+      new AbortController().signal,
+    );
+
+    expect(runDgl).toHaveBeenCalledOnce();
+    expect(result.images).toHaveLength(2);
+    expect(result.images[0].width).toBe(32);
+    expect(result.images[1].width).toBe(96);
+  });
+
   it("propagates DGL failures", async () => {
     const { useCase, runDgl } = setup();
     runDgl.mockRejectedValue(new Error("out of memory"));

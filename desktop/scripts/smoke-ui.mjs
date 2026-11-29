@@ -228,6 +228,49 @@ try {
     }
   }
 
+  const assetArg = process.argv
+    .find((arg) => arg.startsWith("--asset="))
+    ?.split("=")[1];
+  if (assetArg) {
+    const labels = {
+      character: ["Personagem", "Character"],
+      creature: ["Criatura", "Creature"],
+      item: ["Item"],
+      effect: ["Efeito", "Effect"],
+      scene: ["Cenário", "Scene"],
+      tile: ["Tile"],
+      ui: ["UI"],
+    };
+    const names = labels[assetArg] ?? [assetArg];
+    await startNewChat(webSocketUrl);
+    let chip = false;
+    for (const name of names) {
+      chip = await clickText(
+        webSocketUrl,
+        new RegExp(`^${name}$`, "i"),
+      );
+      if (chip) break;
+    }
+    await fillPrompt(webSocketUrl, `a pixel art ${assetArg}`);
+    await clickText(webSocketUrl, /Gerar|Generate/);
+
+    const deadline = Date.now() + 300_000;
+    let images = 0;
+    while (Date.now() < deadline) {
+      images = await evaluate(
+        webSocketUrl,
+        `document.querySelectorAll("main img[src^='picme://']").length`,
+      );
+      if (images >= 1) break;
+      await sleep(1000);
+    }
+    console.log("asset", assetArg, "chip", chip, "images", images);
+    await sleep(1200);
+    if (!chip || images < 1) {
+      throw new Error(`Asset ${assetArg} did not render.`);
+    }
+  }
+
   if (process.argv.includes("--sessions")) {
     await startNewChat(webSocketUrl);
     await fillPrompt(webSocketUrl, "a green slime, pixel art");

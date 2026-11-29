@@ -99,9 +99,15 @@ export function ChatTranscript({
                     {message.images && message.images.length > 1 ? (
                       <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
                         <span className="shrink-0 text-[10px] text-zinc-500">
-                          {t("chat.frames", {
-                            count: message.images.length,
-                          })}
+                          {["character", "creature", "effect"].includes(
+                            message.assetType ?? "",
+                          )
+                            ? t("chat.frames", {
+                                count: message.images.length,
+                              })
+                            : t("chat.images", {
+                                count: message.images.length,
+                              })}
                         </span>
                         {message.images.map((frame, index) => (
                           <button

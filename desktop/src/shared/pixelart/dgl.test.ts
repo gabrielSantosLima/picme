@@ -150,7 +150,7 @@ describe("buildDglScript", () => {
     expect(source).toContain("circular_x = true, circular_y = true");
     expect(source).not.toContain("animatediff");
     expect(source).not.toContain("video::save");
-    expect(source).toContain("image::save(out_00");
+    expect(source).toContain("image::save(out_00, pixels)");
     expect(source).not.toContain("out_01");
   });
 

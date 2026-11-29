@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PNG } from "pngjs";
 import type {
   GeneratedImage,
   GenerationParams,
@@ -12,7 +13,7 @@ import {
   planPixelAsset,
   type PixelAssetPlan,
 } from "../../../shared/pixelart/plan";
-import { postProcessPng } from "../services/ImagePostProcess";
+import { postProcessPng, composeTilesetPng } from "../services/ImagePostProcess";
 import type {
   BackendProgress,
   ImageBackend,
@@ -112,10 +113,24 @@ export class GeneratePixelArt {
     );
     const images: GeneratedImage[] = [];
     for (const frame of result.frames) {
+      const processed = postProcessPng(frame, plan.recipe);
       images.push(
         await this.saveFrame(
           sessionId,
-          postProcessPng(frame, plan.recipe),
+          processed,
+          plan,
+          seed,
+          result.elapsedMs,
+        ),
+      );
+    }
+
+    if (plan.recipe.assetType === "tile" && images.length > 0) {
+      const tile = result.frames[0];
+      images.push(
+        await this.saveFrame(
+          sessionId,
+          composeTilesetPng(postProcessPng(tile, plan.recipe)),
           plan,
           seed,
           result.elapsedMs,
@@ -189,13 +204,14 @@ export class GeneratePixelArt {
   ): Promise<GeneratedImage> {
     const id = randomUUID();
     const filePath = await this.deps.images.save(sessionId, id, png);
+    const decoded = PNG.sync.read(png);
     return {
       id,
       sessionId,
       filePath,
       url: this.deps.images.toUrl(sessionId, id),
-      width: plan.recipe.postprocess.grid.width,
-      height: plan.recipe.postprocess.grid.height,
+      width: decoded.width,
+      height: decoded.height,
       seed,
       params: {
         prompt: plan.prompt,

@@ -212,6 +212,15 @@ export default function App() {
     }
   };
 
+  const handleAssetTypeChange = (type: AssetType | "none") => {
+    setAssetType(type);
+    if (type === "scene") {
+      setOptions({ width: 768, height: 512 });
+    } else {
+      setOptions({ width: 512, height: 512 });
+    }
+  };
+
   const handleSend = () => {
     const text = draft.trim();
     if (!text || generating || !activeSessionId) return;
@@ -356,7 +365,7 @@ export default function App() {
               onOptionsChange={setOptions}
               onResetOptions={resetOptions}
               assetType={assetType}
-              onAssetTypeChange={setAssetType}
+              onAssetTypeChange={handleAssetTypeChange}
               packStatus={packStatus}
               onDownloadPack={() => void window.picme.downloadPixelPack()}
             />

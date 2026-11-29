@@ -48,6 +48,7 @@ npm run smoke:ui -- --generate --result
 npm run smoke:ui -- --fake --sessions
 npm run smoke:ui -- --fake --settings
 npm run smoke:ui -- --fake --pixel
+npm run smoke:ui -- --fake --asset=scene
 npm run icons
 npm run dist
 npm run dist:beta
@@ -124,6 +125,8 @@ development; packaged builds read `package.json.channel`.
   demand.
 - Renderer: the composer asset picker selects the type. Pixel results are
   persisted as `images` on the session message and shown as a frame strip.
+- Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
+  opposing edges and save a 3x3 tileset atlas as the second image.
 - Both modules are unit-tested and safe to import from the renderer.
 - The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
   Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See

@@ -4,6 +4,7 @@ import {
   applyPalette,
   bounds,
   composeSheet,
+  composeTileset,
   countColors,
   createImage,
   downscaleArea,
@@ -11,13 +12,16 @@ import {
   downscaleNearest,
   extractPalette,
   getPixel,
+  makeSeamless,
   measureFrame,
   postProcess,
   removeBackground,
   removeChroma,
   seamScore,
   setPixel,
+  tilesetMetadata,
   transparency,
+  upscaleNearest,
   validateFrames,
 } from "./postprocess";
 import { RECIPES } from "./recipes";
@@ -198,8 +202,60 @@ describe("metrics", () => {
   });
 });
 
-describe("compose", () => {
-  it("lays frames side by side or in a grid", () => {
+describe("scene and tile helpers", () => {
+  it("upscales with nearest neighbor", () => {
+    const source = image(2, 1, (x) => (x === 0 ? RED : GREEN));
+    const out = upscaleNearest(source, 2);
+    expect(out.width).toBe(4);
+    expect(getPixel(out, 1, 0)).toEqual([255, 0, 0, 255]);
+    expect(getPixel(out, 2, 0)).toEqual([0, 255, 0, 255]);
+  });
+
+  it("blends opposing edges into a seamless tile", () => {
+    const source = image(8, 8, (x) => (x < 4 ? RED : GREEN));
+    expect(seamScore(source)).toBeGreaterThan(0);
+
+    const out = makeSeamless(source, 1);
+    expect(getPixel(out, 0, 3)).toEqual(getPixel(out, 7, 3));
+    expect(seamScore(out)).toBeLessThan(seamScore(source));
+  });
+
+  it("composes a 3x3 tileset with spacing and margin", () => {
+    const tile = image(4, 4, () => RED);
+    const sheet = composeTileset(tile, { spacing: 2, margin: 3 });
+    expect(sheet.width).toBe(3 + 3 * 4 + 2 * 2 + 3);
+    expect(sheet.height).toBe(sheet.width);
+    expect(getPixel(sheet, 3, 3)).toEqual([255, 0, 0, 255]);
+    expect(getPixel(sheet, 0, 0)[3]).toBe(0);
+    expect(tilesetMetadata(tile, 2, 3)).toMatchObject({
+      tileSize: 4,
+      spacing: 2,
+      margin: 3,
+      columns: 3,
+      rows: 3,
+    });
+  });
+
+  it("exports a scene with a 2x upscale", () => {
+    const source = image(512, 512, (x, y) =>
+      (x >> 4) % 2 === (y >> 4) % 2 ? RED : GREEN,
+    );
+    const out = postProcess(source, RECIPES.scene);
+    expect(out.width).toBe(384);
+    expect(out.height).toBe(256);
+    expect(countColors(out)).toBeLessThanOrEqual(32);
+  });
+
+  it("exports a seamless tile", () => {
+    const source = image(256, 256, (x) => (x < 128 ? RED : GREEN));
+    const out = postProcess(source, RECIPES.tile);
+    expect(out.width).toBe(32);
+    expect(out.height).toBe(32);
+    expect(seamScore(out)).toBeLessThan(5);
+  });
+});
+
+describe("compose", () => {  it("lays frames side by side or in a grid", () => {
     const a = image(2, 2, () => RED);
     const b = image(2, 2, () => GREEN);
     const c = image(2, 2, () => BLUE);

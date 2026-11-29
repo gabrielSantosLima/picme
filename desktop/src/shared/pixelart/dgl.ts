@@ -260,8 +260,12 @@ export function buildDglScript(
   lines.push("    pixels = image::to_u8(video)");
 
   for (let index = 0; index < frames; index += 1) {
+    const pixel =
+      frames === 1
+        ? "pixels"
+        : `pixels[:, :, :, ${index}]`;
     lines.push(
-      `    image::save(out_${String(index).padStart(2, "0")}, pixels[:, :, :, ${index}])`,
+      `    image::save(out_${String(index).padStart(2, "0")}, ${pixel})`,
     );
   }
   if (request.includeVideo && frames > 1) {

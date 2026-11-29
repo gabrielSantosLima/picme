@@ -49,6 +49,7 @@ const en = {
   "pack.failed": "Model download failed.",
   "pack.ready": "Pixel-art models ready.",
   "chat.frames": "{count} frames",
+  "chat.images": "{count} images",
   "composer.stepsValue": "{steps} steps",
   "chat.placeholderReply":
     "The chat shell is ready. Image generation arrives in M1.",
@@ -208,6 +209,7 @@ const pt: Record<MessageKey, string> = {
   "pack.failed": "Falha ao baixar os modelos.",
   "pack.ready": "Modelos de pixel art prontos.",
   "chat.frames": "{count} frames",
+  "chat.images": "{count} imagens",
   "composer.stepsValue": "{steps} passos",
   "chat.placeholderReply":
     "O shell do chat está pronto. A geração de imagens chega no M1.",
