@@ -127,6 +127,8 @@ development; packaged builds read `package.json.channel`.
   persisted as `images` on the session message and shown as a frame strip.
 - Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
   opposing edges and save a 3x3 tileset atlas as the second image.
+- Effects use the fast DGL mode, creatures default to identity (no pose), and
+  UI icons are 16x16 stills with the fixed 8-color palette.
 - Both modules are unit-tested and safe to import from the renderer.
 - The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
   Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See

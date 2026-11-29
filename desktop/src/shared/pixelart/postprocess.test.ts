@@ -252,6 +252,7 @@ describe("scene and tile helpers", () => {
     expect(out.width).toBe(32);
     expect(out.height).toBe(32);
     expect(seamScore(out)).toBeLessThan(5);
+    expect(countColors(out)).toBeLessThanOrEqual(16);
   });
 });
 

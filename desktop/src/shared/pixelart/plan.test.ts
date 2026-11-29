@@ -74,8 +74,46 @@ describe("planPixelAsset", () => {
     expect(plan.frames).toBe(4);
   });
 
-  it("keeps a negative seed", () => {
-    const plan = planPixelAsset({
+  it("plans creature identity, effect motion and ui stills", () => {
+    const creature = planPixelAsset({
+      type: "creature",
+      prompt: "a dragon",
+      seed: 1,
+      models,
+      inputs: { reference: inputs.reference },
+      outputDir: "C:/out/creature",
+    });
+    expect(creature.mode).toBe("identity");
+    expect(creature.script).toContain("ip_adapter::apply");
+    expect(creature.script).not.toContain("controlnet::load");
+
+    const effect = planPixelAsset({
+      type: "effect",
+      prompt: "an explosion",
+      seed: 2,
+      models,
+      outputDir: "C:/out/effect",
+    });
+    expect(effect.mode).toBe("fast");
+    expect(effect.script).toContain("animatediff::load");
+
+    const ui = planPixelAsset({
+      type: "ui",
+      prompt: "a potion icon",
+      seed: 3,
+      models: { weights: models.weights },
+      outputDir: "C:/out/ui",
+    });
+    expect(ui.mode).toBe("none");
+    expect(ui.script).toBeNull();
+    expect(ui.recipe.postprocess.grid).toEqual({
+      width: 16,
+      height: 16,
+    });
+    expect(ui.prompt).toContain("magenta background");
+  });
+
+  it("keeps a negative seed", () => {    const plan = planPixelAsset({
       type: "scene",
       prompt: "forest",
       seed: -1,

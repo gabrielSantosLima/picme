@@ -30,6 +30,9 @@ describe("recipes", () => {
     expect(RECIPES.character.generation.motion).toBe("animatediff");
     expect(RECIPES.character.generation.control).toBe("openpose");
     expect(RECIPES.character.generation.reference).toBe("ip-adapter");
+    expect(RECIPES.creature.generation.control).toBe("none");
+    expect(RECIPES.effect.generation.motion).toBe("animatediff");
+    expect(RECIPES.effect.generation.reference).toBe("none");
     expect(RECIPES.scene.generation.motion).toBe("none");
     expect(RECIPES.scene.generation.upscale).toBe("2x");
     expect(RECIPES.tile.generation.tiling).toBe("seamless");

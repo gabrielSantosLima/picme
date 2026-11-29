@@ -97,7 +97,7 @@ export const RECIPES: Record<AssetType, PixelArtRecipe> = {
       sampler: "euler",
       lora: "pixel-art",
       reference: "ip-adapter",
-      control: "openpose",
+      control: "none",
       motion: "animatediff",
       frames: 8,
       fps: 8,

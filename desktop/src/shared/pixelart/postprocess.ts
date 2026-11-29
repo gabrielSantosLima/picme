@@ -798,22 +798,26 @@ export function postProcess(
     result = removeBackground(result);
   }
 
+  if (postprocess.background === "seamless") {
+    result = makeSeamless(result, 2);
+  }
+
+  const paletteSize = Math.max(
+    1,
+    postprocess.palette.size - (postprocess.outline ? 1 : 0),
+  );
   if (postprocess.palette.mode === "fixed") {
-    result = applyPalette(result, TRANSPARENT_PALETTE.slice(0, 8));
-  } else {
-    const palette = extractPalette(
+    result = applyPalette(
       result,
-      postprocess.palette.size,
+      TRANSPARENT_PALETTE.slice(0, paletteSize),
     );
+  } else {
+    const palette = extractPalette(result, paletteSize);
     result = applyPalette(result, palette);
   }
 
   if (postprocess.outline) {
     result = addOutline(result);
-  }
-
-  if (postprocess.background === "seamless") {
-    result = makeSeamless(result, 2);
   }
 
   if (recipe.generation.upscale !== "none") {
