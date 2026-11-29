@@ -98,6 +98,8 @@ export type SessionMessage = {
   image?: GeneratedImage;
   images?: GeneratedImage[];
   assetType?: AssetType;
+  warnings?: string[];
+  mode?: string;
   params?: GenerationParams;
   cancelled?: boolean;
 };
@@ -188,6 +190,7 @@ export type PixelResult = {
   mode: string;
   images: GeneratedImage[];
   elapsedMs: number;
+  warnings: string[];
 };
 
 export type PixelPackStatus = {

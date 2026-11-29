@@ -188,8 +188,19 @@ describe("metrics", () => {
     expect(validation.bboxStability).toBe(1);
   });
 
-  it("keeps bounding boxes stable across frames", () => {
-    const first = image(4, 4, (x, y) => (x === 1 && y === 1 ? RED : CLEAR));
+  it("warns when the character bounding box jumps", () => {
+    const small = image(8, 8, (x, y) =>
+      x === 3 && y === 3 ? RED : CLEAR,
+    );
+    const large = image(8, 8, (x, y) =>
+      x >= 1 && x <= 6 && y >= 1 && y <= 6 ? RED : CLEAR,
+    );
+    const validation = validateFrames([small, large], RECIPES.character);
+    expect(validation.bboxStability).toBeLessThan(0.8);
+    expect(validation.warnings).toContain("bbox");
+  });
+
+  it("keeps bounding boxes stable across frames", () => {    const first = image(4, 4, (x, y) => (x === 1 && y === 1 ? RED : CLEAR));
     const second = image(4, 4, (x, y) =>
       x === 2 && y === 2 ? RED : CLEAR,
     );

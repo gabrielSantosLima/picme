@@ -370,6 +370,8 @@ export const useChatStore = create<ChatState>((set, get) => {
                 kind: "generation",
                 image: first,
                 images: result.images,
+                warnings: result.warnings,
+                mode: result.mode,
                 params: first.params,
                 progress: undefined,
                 text: "",

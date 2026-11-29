@@ -63,7 +63,10 @@ export function planPixelAsset(
     ? Math.trunc(request.seed)
     : -1;
   const prompt = buildPrompt(recipe, request.prompt);
-  const negativePrompt = (request.negativePrompt ?? "").trim();
+  const negativePrompt = buildNegativePrompt(
+    recipe,
+    request.negativePrompt ?? "",
+  );
 
   const { mode, script } = buildDglScript({
     recipe,
@@ -117,5 +120,16 @@ export function buildPrompt(
     parts.push("seamless tile");
   }
 
+  return parts.filter(Boolean).join(", ");
+}
+
+export function buildNegativePrompt(
+  recipe: PixelArtRecipe,
+  negative: string,
+): string {
+  const parts = [negative.trim()];
+  if (recipe.postprocess.background === "transparent") {
+    parts.push("background, scenery, gradient, floor, shadow");
+  }
   return parts.filter(Boolean).join(", ");
 }

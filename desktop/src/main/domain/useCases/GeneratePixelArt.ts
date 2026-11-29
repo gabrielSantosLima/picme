@@ -13,7 +13,11 @@ import {
   planPixelAsset,
   type PixelAssetPlan,
 } from "../../../shared/pixelart/plan";
-import { postProcessPng, composeTilesetPng } from "../services/ImagePostProcess";
+import {
+  postProcessPng,
+  composeTilesetPng,
+  validatePngs,
+} from "../services/ImagePostProcess";
 import type {
   BackendProgress,
   ImageBackend,
@@ -73,9 +77,10 @@ export class GeneratePixelArt {
         onProgress,
         signal,
       );
+      const processed = postProcessPng(still.png, basePlan.recipe);
       const image = await this.saveFrame(
         sessionId,
-        postProcessPng(still.png, basePlan.recipe),
+        processed,
         basePlan,
         still.seed,
         Date.now() - started,
@@ -84,6 +89,7 @@ export class GeneratePixelArt {
         mode: basePlan.mode,
         images: [image],
         elapsedMs: image.elapsedMs,
+        warnings: validatePngs([processed], basePlan.recipe),
       };
     }
 
@@ -111,13 +117,16 @@ export class GeneratePixelArt {
       onProgress,
       signal,
     );
+    const processed = result.frames.map((frame) =>
+      postProcessPng(frame, plan.recipe),
+    );
+    const warnings = validatePngs(processed, plan.recipe);
     const images: GeneratedImage[] = [];
-    for (const frame of result.frames) {
-      const processed = postProcessPng(frame, plan.recipe);
+    for (const frame of processed) {
       images.push(
         await this.saveFrame(
           sessionId,
-          processed,
+          frame,
           plan,
           seed,
           result.elapsedMs,
@@ -138,7 +147,7 @@ export class GeneratePixelArt {
       );
     }
 
-    return { mode: plan.mode, images, elapsedMs: result.elapsedMs };
+    return { mode: plan.mode, images, elapsedMs: result.elapsedMs, warnings };
   }
 
   private plan(

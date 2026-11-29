@@ -64,6 +64,11 @@ const en = {
   "export.tileset": "Tileset",
   "export.saved": "Exported.",
   "export.failed": "Export failed.",
+  "warning.palette": "Palette above the recipe limit",
+  "warning.transparency": "Background is not fully transparent",
+  "warning.orphans": "Isolated pixels detected",
+  "warning.seam": "Tile seams may be visible",
+  "warning.bbox": "Bounding box moves between frames",
   "composer.stepsValue": "{steps} steps",
   "chat.placeholderReply":
     "The chat shell is ready. Image generation arrives in M1.",
@@ -238,6 +243,11 @@ const pt: Record<MessageKey, string> = {
   "export.tileset": "Tileset",
   "export.saved": "Exportado.",
   "export.failed": "Falha ao exportar.",
+  "warning.palette": "Paleta acima do limite do recipe",
+  "warning.transparency": "O fundo não ficou totalmente transparente",
+  "warning.orphans": "Pixels isolados detectados",
+  "warning.seam": "As emendas do tile podem aparecer",
+  "warning.bbox": "A bounding box muda entre frames",
   "composer.stepsValue": "{steps} passos",
   "chat.placeholderReply":
     "O shell do chat está pronto. A geração de imagens chega no M1.",

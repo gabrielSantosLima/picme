@@ -31,7 +31,9 @@ describe("planPixelAsset", () => {
     expect(plan.prompt).toContain("a knight walking");
     expect(plan.prompt).toContain("pixel art");
     expect(plan.prompt).toContain("magenta background");
-    expect(plan.negativePrompt).toBe("blurry");
+    expect(plan.negativePrompt).toBe(
+      "blurry, background, scenery, gradient, floor, shadow",
+    );
     expect(plan.seed).toBe(42);
     expect(plan.frames).toBe(8);
     expect(plan.fps).toBe(8);

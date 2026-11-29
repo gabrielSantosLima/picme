@@ -93,6 +93,8 @@ export function ChatTranscript({
                       image={message.image}
                       frames={message.images}
                       assetType={message.assetType}
+                      warnings={message.warnings}
+                      mode={message.mode}
                       onDownload={onDownload}
                       onRegenerate={onRegenerate}
                       onCopySeed={onCopySeed}

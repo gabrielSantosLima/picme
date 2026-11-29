@@ -130,6 +130,10 @@ development; packaged builds read `package.json.channel`.
 - Export: `src/renderer/src/export/assetExport.ts` builds the sheet, GIF, ZIP
   and tileset with `gifenc`/`jszip`; frames are read through `image:read` and
   written through `export:save`.
+- Validation: `validateFrames` applies per-type thresholds and returns warning
+  keys; `validatePngs` runs it on encoded frames in the main process. Warnings
+  and the fallback mode are stored on the session message and shown on the
+  result card.
 - Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
   opposing edges and save a 3x3 tileset atlas as the second image.
 - Effects use the fast DGL mode, creatures default to identity (no pose), and

@@ -755,8 +755,22 @@ export function validateFrames(
     warnings.push("orphans");
   }
   if (
+    (recipe.assetType === "character" ||
+      recipe.assetType === "creature") &&
+    frames.length > 1 &&
+    bboxStability < 0.8
+  ) {
+    warnings.push("bbox");
+  }
+  if (
+    recipe.assetType === "ui" &&
+    metrics.some((metric) => metric.transparency < 0.3)
+  ) {
+    warnings.push("transparency");
+  }
+  if (
     recipe.postprocess.background === "seamless" &&
-    metrics.some((metric) => (metric.seamScore ?? 0) > 32)
+    metrics.some((metric) => (metric.seamScore ?? 0) > 24)
   ) {
     warnings.push("seam");
   }

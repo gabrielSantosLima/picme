@@ -36,6 +36,8 @@ describe("SessionController", () => {
           kind: "generation",
           text: "",
           assetType: "character",
+          warnings: ["palette"],
+          mode: "identity",
           images: [
             {
               id: "img-1",
@@ -68,6 +70,8 @@ describe("SessionController", () => {
     const loaded = await controller.load("session-1");
 
     expect(loaded?.messages[0].assetType).toBe("character");
+    expect(loaded?.messages[0].mode).toBe("identity");
+    expect(loaded?.messages[0].warnings).toEqual(["palette"]);
     expect(loaded?.messages[0].images).toHaveLength(1);
   });
 });

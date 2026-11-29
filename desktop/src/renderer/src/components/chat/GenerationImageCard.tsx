@@ -13,6 +13,7 @@ import {
   FiRefreshCw,
 } from "react-icons/fi";
 import { useI18n } from "../../hooks/useI18n";
+import type { MessageKey } from "../../i18n";
 import {
   buildExport,
   type ExportFormat,
@@ -26,6 +27,8 @@ type Props = {
   image: GeneratedImage;
   frames?: GeneratedImage[];
   assetType?: AssetType;
+  warnings?: string[];
+  mode?: string;
   onDownload: (image: GeneratedImage) => void;
   onRegenerate: (image: GeneratedImage) => void;
   onCopySeed: (image: GeneratedImage) => Promise<void>;
@@ -36,6 +39,8 @@ export function GenerationImageCard({
   image,
   frames,
   assetType,
+  warnings,
+  mode,
   onDownload,
   onRegenerate,
   onCopySeed,
@@ -106,6 +111,12 @@ export function GenerationImageCard({
           <span>{image.params.steps} steps</span>
           <span>·</span>
           <span>{image.params.sampler}</span>
+          {mode ? (
+            <>
+              <span>·</span>
+              <span className="uppercase tracking-wide">{mode}</span>
+            </>
+          ) : null}
           {image.elapsedMs ? (
             <>
               <span>·</span>
@@ -171,6 +182,15 @@ export function GenerationImageCard({
             onClick={() => onReveal(image)}
           />
         </div>
+        {warnings && warnings.length > 0 ? (
+          <div className="px-3 pb-2 text-[10px] text-amber-300/80">
+            {warnings
+              .map((warning) =>
+                t(`warning.${warning}` as MessageKey),
+              )
+              .join(" · ")}
+          </div>
+        ) : null}
         {notice ? (
           <div className="px-3 pb-2 text-[10px] text-zinc-500">
             {notice}

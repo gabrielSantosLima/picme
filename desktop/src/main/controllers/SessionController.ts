@@ -28,6 +28,8 @@ const messageSchema = z.object({
       "ui",
     ])
     .optional(),
+  warnings: z.array(z.string()).optional(),
+  mode: z.string().max(32).optional(),
   params: z.unknown().optional(),
   cancelled: z.boolean().optional(),
 });

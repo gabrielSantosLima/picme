@@ -2,6 +2,7 @@ import { PNG } from "pngjs";
 import {
   composeTileset,
   postProcess,
+  validateFrames,
   type RgbaImage,
 } from "../../../shared/pixelart/postprocess";
 import type { PixelArtRecipe } from "../../../shared/pixelart/recipes";
@@ -41,4 +42,11 @@ export function postProcessPng(
 
 export function composeTilesetPng(png: Buffer): Buffer {
   return encodePng(composeTileset(decodePng(png)));
+}
+
+export function validatePngs(
+  pngs: Buffer[],
+  recipe: PixelArtRecipe,
+): string[] {
+  return validateFrames(pngs.map(decodePng), recipe).warnings;
 }
