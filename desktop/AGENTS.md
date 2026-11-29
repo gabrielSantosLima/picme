@@ -97,6 +97,20 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
 `PICME_CHANNEL` overrides the channel. Unpackaged builds default to
 development; packaged builds read `package.json.channel`.
 
+## Pixel art (M5)
+
+- Recipes: `src/shared/pixelart/recipes.ts` defines the seven asset types
+  (character, creature, item, effect, scene, tile, ui) as plain data.
+- Post-processing: `src/shared/pixelart/postprocess.ts` contains pure
+  functions for downscaling, palette extraction, background keying, outlines,
+  metrics, sheet composition and recipe-driven post-processing.
+- Both modules are unit-tested and safe to import from the renderer.
+- The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
+  Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See
+  `PLAN.md` section 13.7 for the findings and DGL constraints.
+- Do not add DGL scripts to the repo; `DglScriptBuilder` will generate them
+  from the recipe.
+
 ## Updates
 
 - `electron-updater` runs only in packaged production builds on Windows NSIS
@@ -109,8 +123,9 @@ development; packaged builds read `package.json.channel`.
 ## Milestones
 
 See `PLAN.md`. M0 is the scaffold, M1 the local inference core, M2 the chat UX,
-M3 persistence and M4 packaging and updates. The pixel-art pipeline is M5; do
-not add M5 pipeline code before its milestone.
+M3 persistence, M4 packaging and updates, and M5.0 the recipe schema plus the
+DGL spike. The pixel-art pipeline continues in M5.1; do not add M5 pipeline
+code before its milestone.
 
 ## Releases
 

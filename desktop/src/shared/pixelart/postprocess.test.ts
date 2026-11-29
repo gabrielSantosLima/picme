@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import {
+  addOutline,
+  applyPalette,
+  bounds,
+  composeSheet,
+  countColors,
+  createImage,
+  downscaleArea,
+  downscaleMajority,
+  downscaleNearest,
+  extractPalette,
+  getPixel,
+  measureFrame,
+  postProcess,
+  removeBackground,
+  seamScore,
+  setPixel,
+  transparency,
+  validateFrames,
+} from "./postprocess";
+import { RECIPES } from "./recipes";
+
+function image(
+  width: number,
+  height: number,
+  painter: (x: number, y: number) => readonly number[],
+) {
+  const out = createImage(width, height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      setPixel(out, x, y, painter(x, y));
+    }
+  }
+  return out;
+}
+
+const RED = [255, 0, 0, 255] as const;
+const GREEN = [0, 255, 0, 255] as const;
+const BLUE = [0, 0, 255, 255] as const;
+const CLEAR = [0, 0, 0, 0] as const;
+
+describe("downscale", () => {
+  it("averages a solid block with area sampling", () => {
+    const source = image(4, 4, () => RED);
+    const out = downscaleArea(source, 2, 2);
+    expect(out.width).toBe(2);
+    expect(getPixel(out, 1, 1)).toEqual([255, 0, 0, 255]);
+  });
+
+  it("does not darken edges from transparent pixels", () => {
+    const source = image(2, 1, (x) => (x === 0 ? RED : CLEAR));
+    const out = downscaleArea(source, 1, 1);
+    expect(getPixel(out, 0, 0)).toEqual([255, 0, 0, 128]);
+  });
+
+  it("keeps the first pixel with nearest sampling", () => {
+    const source = image(2, 2, (x, y) =>
+      x === 0 && y === 0 ? RED : BLUE,
+    );
+    expect(getPixel(downscaleNearest(source, 1, 1), 0, 0)).toEqual([
+      255, 0, 0, 255,
+    ]);
+  });
+
+  it("picks the most frequent color with majority sampling", () => {
+    const source = image(2, 2, (x, y) =>
+      x === 1 && y === 1 ? BLUE : RED,
+    );
+    expect(getPixel(downscaleMajority(source, 1, 1), 0, 0)).toEqual([
+      255, 0, 0, 255,
+    ]);
+  });
+});
+
+describe("palette", () => {
+  it("extracts distinct colors and applies the nearest one", () => {
+    const source = image(3, 1, (x) => [RED, GREEN, BLUE][x]);
+    const palette = extractPalette(source, 3);
+    expect(palette).toHaveLength(3);
+
+    const near = image(2, 1, (x) =>
+      x === 0 ? [250, 4, 4, 255] : [4, 250, 4, 255],
+    );
+    const mapped = applyPalette(near, palette);
+    expect(getPixel(mapped, 0, 0).slice(0, 3)).toEqual([255, 0, 0]);
+    expect(getPixel(mapped, 1, 0).slice(0, 3)).toEqual([0, 255, 0]);
+    expect(countColors(mapped)).toBe(2);
+  });
+
+  it("keeps transparency untouched", () => {
+    const source = image(1, 1, () => CLEAR);
+    expect(getPixel(applyPalette(source, [[1, 2, 3]]), 0, 0)).toEqual([
+      0, 0, 0, 0,
+    ]);
+  });
+});
+
+describe("background and outline", () => {
+  it("removes the background flood but keeps enclosed regions", () => {
+    const source = image(5, 5, (x, y) => {
+      if (x === 0 || y === 0 || x === 4 || y === 4) return RED;
+      if (x === 2 && y === 2) return RED;
+      return BLUE;
+    });
+    const out = removeBackground(source, { key: [255, 0, 0] });
+    expect(getPixel(out, 0, 0)[3]).toBe(0);
+    expect(getPixel(out, 1, 1)[3]).toBe(255);
+    expect(getPixel(out, 2, 2)[3]).toBe(255);
+    expect(transparency(out)).toBeCloseTo(16 / 25);
+  });
+
+  it("wraps opaque pixels with an outline", () => {
+    const source = image(3, 3, (x, y) =>
+      x === 1 && y === 1 ? RED : CLEAR,
+    );
+    const out = addOutline(source);
+    expect(getPixel(out, 0, 1)).toEqual([0, 0, 0, 255]);
+    expect(getPixel(out, 1, 0)).toEqual([0, 0, 0, 255]);
+    expect(getPixel(out, 0, 0)[3]).toBe(0);
+  });
+});
+
+describe("metrics", () => {
+  it("measures bounds and transparency", () => {
+    const source = image(4, 4, (x, y) =>
+      x >= 1 && x <= 2 && y >= 1 && y <= 2 ? RED : CLEAR,
+    );
+    expect(bounds(source)).toEqual({ x: 1, y: 1, width: 2, height: 2 });
+    expect(transparency(source)).toBeCloseTo(12 / 16);
+    expect(measureFrame(source)).toMatchObject({
+      paletteSize: 1,
+      orphanPixels: 0,
+    });
+  });
+
+  it("scores matching opposite edges as seamless", () => {
+    const seamless = image(4, 4, (x) => (x < 2 ? RED : GREEN));
+    const shifted = image(4, 4, (x, y) =>
+      x === 0 || y === 0 ? BLUE : RED,
+    );
+    expect(seamScore(seamless)).toBeGreaterThan(0);
+    const mirrored = image(4, 4, (x) => (x % 2 === 0 ? RED : GREEN));
+    expect(seamScore(mirrored)).toBeLessThan(
+      seamScore(shifted) + Number.EPSILON,
+    );
+  });
+
+  it("flags palette, transparency and seam warnings", () => {
+    const frame = image(4, 4, (x, y) => [RED, GREEN, BLUE][(x + y) % 3]);
+    const validation = validateFrames([frame], {
+      ...RECIPES.character,
+      postprocess: {
+        ...RECIPES.character.postprocess,
+        palette: { size: 2, mode: "adaptive" },
+      },
+    });
+    expect(validation.paletteSize).toBe(3);
+    expect(validation.warnings).toContain("palette");
+    expect(validation.warnings).toContain("transparency");
+    expect(validation.bboxStability).toBe(1);
+  });
+
+  it("keeps bounding boxes stable across frames", () => {
+    const first = image(4, 4, (x, y) => (x === 1 && y === 1 ? RED : CLEAR));
+    const second = image(4, 4, (x, y) =>
+      x === 2 && y === 2 ? RED : CLEAR,
+    );
+    const validation = validateFrames(
+      [first, second],
+      RECIPES.character,
+    );
+    expect(validation.bboxStability).toBe(1);
+    expect(validation.frames[0].frameCount).toBe(2);
+  });
+});
+
+describe("compose", () => {
+  it("lays frames side by side or in a grid", () => {
+    const a = image(2, 2, () => RED);
+    const b = image(2, 2, () => GREEN);
+    const c = image(2, 2, () => BLUE);
+
+    const horizontal = composeSheet([a, b, c], "horizontal");
+    expect(horizontal.width).toBe(6);
+    expect(horizontal.height).toBe(2);
+    expect(getPixel(horizontal, 5, 0)).toEqual([0, 0, 255, 255]);
+
+    const grid = composeSheet([a, b, c], "grid");
+    expect(grid.width).toBe(4);
+    expect(grid.height).toBe(4);
+    expect(getPixel(grid, 0, 2)).toEqual([0, 0, 255, 255]);
+  });
+});
+
+describe("postProcess", () => {
+  it("downscales to the recipe grid", () => {
+    const source = image(256, 256, (x, y) =>
+      (x >> 4) % 2 === (y >> 4) % 2 ? RED : GREEN,
+    );
+    const out = postProcess(source, RECIPES.item);
+    expect(out.width).toBe(64);
+    expect(out.height).toBe(64);
+    expect(countColors(out)).toBeLessThanOrEqual(16);
+  });
+});
