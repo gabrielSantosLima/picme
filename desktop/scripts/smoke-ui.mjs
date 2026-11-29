@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -222,9 +223,44 @@ try {
       await sleep(1000);
     }
     console.log("pixel chip", chip, "frames", frames, "strip", strip);
+    const actions = await evaluate(
+      webSocketUrl,
+      "document.body.innerText",
+    );
+    const exports = {
+      sheet: /sprite sheet|folha de sprites/i.test(actions),
+      gif: /\bgif\b/i.test(actions),
+      zip: /\bzip\b/i.test(actions),
+    };
+    console.log("export actions", exports);
     await sleep(1200);
     if (!chip || frames < 2 || !strip) {
       throw new Error("Pixel asset generation did not render frames.");
+    }
+    if (!exports.sheet || !exports.gif || !exports.zip) {
+      throw new Error("Pixel export actions did not render.");
+    }
+
+    const exportDir = process.env.PICME_EXPORT_DIR;
+    if (exportDir) {
+      for (const label of [
+        /Sprite sheet|Folha de sprites/i,
+        /\bGIF\b/,
+        /\bZIP\b/,
+      ]) {
+        const clicked = await clickText(webSocketUrl, label);
+        console.log("export click", label.source, clicked);
+        await sleep(1500);
+      }
+      const files = readdirSync(exportDir);
+      console.log("export files", files);
+      if (
+        !files.some((name) => name.endsWith(".png")) ||
+        !files.some((name) => name.endsWith(".gif")) ||
+        !files.some((name) => name.endsWith(".zip"))
+      ) {
+        throw new Error("Export files were not written.");
+      }
     }
   }
 

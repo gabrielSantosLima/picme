@@ -225,6 +225,11 @@ export type PicmeApi = {
   openDataFolder: () => Promise<void>;
   copyDiagnostics: () => Promise<void>;
   saveImage: (request: ImageSaveRequest) => Promise<string | null>;
+  readImage: (request: ImageSaveRequest) => Promise<Uint8Array>;
+  saveExport: (
+    fileName: string,
+    data: Uint8Array,
+  ) => Promise<string | null>;
   revealImage: (request: ImageSaveRequest) => Promise<void>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   app,
@@ -44,6 +44,41 @@ export class SystemController {
     if (result.canceled || !result.filePath) return null;
 
     await copyFile(source, result.filePath);
+    return result.filePath;
+  }
+
+  async readImage(request: ImageSaveRequest): Promise<Uint8Array> {
+    const source = this.deps.images.resolve(
+      request.sessionId,
+      request.imageId,
+    );
+    if (!source || !existsSync(source)) {
+      throw new Error("Image not found.");
+    }
+    return new Uint8Array(await readFile(source));
+  }
+
+  async saveExport(
+    fileName: string,
+    data: Uint8Array,
+  ): Promise<string | null> {
+    if (!(data instanceof Uint8Array) || data.byteLength > 128 * 1024 * 1024) {
+      throw new Error("Invalid export payload.");
+    }
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]+/g, "-");
+    const override = process.env.PICME_EXPORT_DIR;
+    if (override) {
+      await mkdir(override, { recursive: true });
+      const target = join(override, safeName || "picme-export");
+      await writeFile(target, data);
+      return target;
+    }
+    const result = await dialog.showSaveDialog({
+      title: "Save export",
+      defaultPath: safeName || "picme-export",
+    });
+    if (result.canceled || !result.filePath) return null;
+    await writeFile(result.filePath, data);
     return result.filePath;
   }
 

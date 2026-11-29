@@ -81,6 +81,14 @@ const api: PicmeApi = {
     ipcRenderer.invoke("diagnostics:copy") as Promise<void>,
   saveImage: (request: ImageSaveRequest) =>
     ipcRenderer.invoke("image:save", request) as Promise<string | null>,
+  readImage: (request: ImageSaveRequest) =>
+    ipcRenderer.invoke("image:read", request) as Promise<Uint8Array>,
+  saveExport: (fileName: string, data: Uint8Array) =>
+    ipcRenderer.invoke(
+      "export:save",
+      fileName,
+      data,
+    ) as Promise<string | null>,
   revealImage: (request: ImageSaveRequest) =>
     ipcRenderer.invoke("image:reveal", request) as Promise<void>,
   copyText: (text: string) =>

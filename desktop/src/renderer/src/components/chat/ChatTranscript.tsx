@@ -91,6 +91,8 @@ export function ChatTranscript({
                   <div>
                     <GenerationImageCard
                       image={message.image}
+                      frames={message.images}
+                      assetType={message.assetType}
                       onDownload={onDownload}
                       onRegenerate={onRegenerate}
                       onCopySeed={onCopySeed}

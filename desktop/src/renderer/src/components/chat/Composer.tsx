@@ -9,6 +9,8 @@ import {
   FiX,
 } from "react-icons/fi";
 import type { AssetType } from "@shared/pixelart/recipes";
+import { resolveRecipe } from "@shared/pixelart/recipes";
+import { inferAssetType } from "@shared/pixelart/heuristic";
 import type { PixelPackStatus } from "@shared/types";
 import { useI18n } from "../../hooks/useI18n";
 import type { MessageKey } from "../../i18n";
@@ -23,16 +25,17 @@ type Props = {
   options: GenerationOptions;
   onOptionsChange: (patch: Partial<GenerationOptions>) => void;
   onResetOptions: () => void;
-  assetType: AssetType | "none";
-  onAssetTypeChange: (type: AssetType | "none") => void;
+  assetType: AssetType | "none" | "auto";
+  onAssetTypeChange: (type: AssetType | "none" | "auto") => void;
   packStatus: PixelPackStatus | null;
   onDownloadPack: () => void;
 };
 
 const SIZES = ["256x256", "384x384", "512x512", "512x768", "768x512"];
 const SAMPLERS = ["euler_a", "euler", "dpm++2m", "ddim"];
-const ASSET_TYPES: (AssetType | "none")[] = [
+const ASSET_TYPES: (AssetType | "none" | "auto")[] = [
   "none",
+  "auto",
   "character",
   "creature",
   "item",
@@ -68,7 +71,16 @@ export function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const needsPack = DGL_TYPES.includes(assetType);
+  const effectiveAsset =
+    assetType === "auto"
+      ? (inferAssetType(value) ?? "none")
+      : assetType;
+  const needsPack = DGL_TYPES.includes(effectiveAsset);
+  const recipe =
+    effectiveAsset === "none" ? null : resolveRecipe(effectiveAsset);
+  const summary = recipe
+    ? `${recipe.generation.width}×${recipe.generation.height} gen · ${recipe.postprocess.grid.width}px · ${recipe.postprocess.palette.size} colors · ${recipe.export.formats.join("/")}`
+    : null;
   const packReady = packStatus?.state === "ready";
   const packDownloading = packStatus?.state === "downloading";
   const canSend =
@@ -267,6 +279,15 @@ export function Composer({
               </button>
             ))}
           </div>
+
+          {effectiveAsset !== "none" ? (
+            <div className="px-2 pb-1.5 text-[10px] leading-relaxed text-zinc-600">
+              {t(`asset.desc.${effectiveAsset}` as MessageKey)}
+              {summary ? (
+                <span className="text-zinc-500"> · {summary}</span>
+              ) : null}
+            </div>
+          ) : null}
 
           {needsPack && !packReady ? (
             <div className="mx-1 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-2.5 py-1.5 text-[10px] text-amber-200">

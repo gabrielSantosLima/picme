@@ -8,6 +8,7 @@ import type {
   PixelPackStatus,
 } from "@shared/types";
 import type { AssetType } from "@shared/pixelart/recipes";
+import { inferAssetType } from "@shared/pixelart/heuristic";
 import { ChatTranscript } from "./components/chat/ChatTranscript";
 import { Composer } from "./components/chat/Composer";
 import { EmptyState } from "./components/chat/EmptyState";
@@ -28,7 +29,9 @@ export default function App() {
   const [modelProgress, setModelProgress] =
     useState<ModelProgress | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [assetType, setAssetType] = useState<AssetType | "none">("none");
+  const [assetType, setAssetType] = useState<
+    AssetType | "none" | "auto"
+  >("none");
   const [packStatus, setPackStatus] = useState<PixelPackStatus | null>(
     null,
   );
@@ -212,7 +215,9 @@ export default function App() {
     }
   };
 
-  const handleAssetTypeChange = (type: AssetType | "none") => {
+  const handleAssetTypeChange = (
+    type: AssetType | "none" | "auto",
+  ) => {
     setAssetType(type);
     if (type === "scene") {
       setOptions({ width: 768, height: 512 });
@@ -224,14 +229,21 @@ export default function App() {
   const handleSend = () => {
     const text = draft.trim();
     if (!text || generating || !activeSessionId) return;
+    const resolved =
+      assetType === "auto"
+        ? (inferAssetType(text) ?? "none")
+        : assetType;
     addUser(text);
-    if (assetType === "none") {
+    if (resolved === "none") {
       void runGeneration({ ...options, prompt: text });
     } else {
       void runPixelGeneration({
         ...options,
+        ...(resolved === "scene"
+          ? { width: 768, height: 512 }
+          : {}),
         prompt: text,
-        assetType,
+        assetType: resolved,
       });
     }
   };

@@ -76,6 +76,7 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
   `--packaged` tests `dist/win-unpacked/PicMe.exe`.
 - `PICME_PIXEL_PACK_DIR` overrides the pixel-art model pack directory for
   development (default `userData/models/pixel`).
+- `PICME_EXPORT_DIR` makes `export:save` write without a dialog (smoke tests).
 - Services: `StableDiffusionBackend` (sd-server process and HTTP client),
   `ModelDownloader`, `HardwareProbe`, `ImageStore`, `SessionStore`,
   `SettingsStore`, `UpdateService` and `SdServerClient`.
@@ -123,8 +124,12 @@ development; packaged builds read `package.json.channel`.
   IP-Adapter and OpenPose ControlNet (URL, size, SHA-256);
   `PixelPackDownloader` reuses `ModelDownloader`. The composer downloads it on
   demand.
-- Renderer: the composer asset picker selects the type. Pixel results are
-  persisted as `images` on the session message and shown as a frame strip.
+- Renderer: the composer asset picker selects the type (with an Auto heuristic)
+  and shows a read-only recipe summary. Pixel results are persisted as `images`
+  on the session message and shown as a frame strip.
+- Export: `src/renderer/src/export/assetExport.ts` builds the sheet, GIF, ZIP
+  and tileset with `gifenc`/`jszip`; frames are read through `image:read` and
+  written through `export:save`.
 - Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
   opposing edges and save a 3x3 tileset atlas as the second image.
 - Effects use the fast DGL mode, creatures default to identity (no pose), and

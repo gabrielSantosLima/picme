@@ -41,6 +41,14 @@ export function registerDomainIpc(deps: {
   ipcMain.handle("image:reveal", (_event, request: ImageSaveRequest) =>
     deps.system.revealImage(request),
   );
+  ipcMain.handle("image:read", (_event, request: ImageSaveRequest) =>
+    deps.system.readImage(request),
+  );
+  ipcMain.handle(
+    "export:save",
+    (_event, fileName: string, data: Uint8Array) =>
+      deps.system.saveExport(fileName, data),
+  );
   ipcMain.handle("clipboard:write", (_event, text: unknown) => {
     if (typeof text === "string") clipboard.writeText(text);
   });

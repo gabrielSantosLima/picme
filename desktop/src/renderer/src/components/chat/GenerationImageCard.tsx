@@ -1,16 +1,31 @@
 import type { GeneratedImage } from "@shared/types";
+import type { AssetType } from "@shared/pixelart/recipes";
+import { resolveRecipe } from "@shared/pixelart/recipes";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  FiArchive,
   FiCheck,
   FiCopy,
   FiDownload,
+  FiFilm,
   FiFolder,
+  FiGrid,
   FiRefreshCw,
 } from "react-icons/fi";
 import { useI18n } from "../../hooks/useI18n";
+import {
+  buildExport,
+  type ExportFormat,
+} from "../../export/assetExport";
+import {
+  encodePngCanvas,
+  loadFrames,
+} from "../../export/loadFrames";
 
 type Props = {
   image: GeneratedImage;
+  frames?: GeneratedImage[];
+  assetType?: AssetType;
   onDownload: (image: GeneratedImage) => void;
   onRegenerate: (image: GeneratedImage) => void;
   onCopySeed: (image: GeneratedImage) => Promise<void>;
@@ -19,6 +34,8 @@ type Props = {
 
 export function GenerationImageCard({
   image,
+  frames,
+  assetType,
   onDownload,
   onRegenerate,
   onCopySeed,
@@ -26,6 +43,8 @@ export function GenerationImageCard({
 }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(
@@ -40,6 +59,33 @@ export function GenerationImageCard({
     setCopied(true);
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  const exportAsset = async (format: ExportFormat) => {
+    if (!frames || frames.length === 0 || exporting) return;
+    setExporting(format);
+    setNotice(null);
+    try {
+      const recipe = resolveRecipe(assetType ?? "item");
+      const files = await buildExport(format, {
+        baseName: `picme-${assetType ?? "sprite"}`,
+        assetType: assetType ?? "item",
+        frames: await loadFrames(
+          format === "tileset" ? [frames[0]] : frames,
+        ),
+        fps: Math.max(1, recipe.generation.fps || 8),
+        encodePng: encodePngCanvas,
+      });
+      for (const file of files) {
+        await window.picme.saveExport(file.name, file.data);
+      }
+      setNotice(t("export.saved"));
+    } catch (error) {
+      console.error("export", error);
+      setNotice(t("export.failed"));
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
@@ -75,6 +121,35 @@ export function GenerationImageCard({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {frames && frames.length > 1 ? (
+            assetType === "tile" ? (
+              <Action
+                icon={<FiGrid />}
+                label={t("export.tileset")}
+                onClick={() => void exportAsset("tileset")}
+              />
+            ) : (
+              <>
+                <Action
+                  icon={<FiGrid />}
+                  label={t("export.sheet")}
+                  onClick={() => void exportAsset("sheet")}
+                />
+                <Action
+                  icon={<FiFilm />}
+                  label={
+                    exporting === "gif" ? "…" : t("export.gif")
+                  }
+                  onClick={() => void exportAsset("gif")}
+                />
+                <Action
+                  icon={<FiArchive />}
+                  label={t("export.zip")}
+                  onClick={() => void exportAsset("zip")}
+                />
+              </>
+            )
+          ) : null}
           <Action
             icon={<FiDownload />}
             label={t("chat.download")}
@@ -96,6 +171,11 @@ export function GenerationImageCard({
             onClick={() => onReveal(image)}
           />
         </div>
+        {notice ? (
+          <div className="px-3 pb-2 text-[10px] text-zinc-500">
+            {notice}
+          </div>
+        ) : null}
       </div>
     </div>
   );
