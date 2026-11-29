@@ -12,15 +12,27 @@ import type { AppInfo } from "../shared/types";
 import { CHANNELS, resolveChannel } from "./channels";
 import { GenerationController } from "./controllers/GenerationController";
 import { ModelController } from "./controllers/ModelController";
+import { PixelController, type PixelPack } from "./controllers/PixelController";
 import { SessionController } from "./controllers/SessionController";
 import { SettingsController } from "./controllers/SettingsController";
 import { SystemController } from "./controllers/SystemController";
 import { UpdateController } from "./controllers/UpdateController";
 import { BinaryResolver } from "./domain/services/BinaryResolver";
 import { FakeBackend } from "./domain/services/FakeBackend";
+import { FAKE_PNG_BASE64 } from "./domain/services/fakeImage";
 import { HardwareProbe } from "./domain/services/HardwareProbe";
 import { ImageStore } from "./domain/services/ImageStore";
 import { ModelDownloader } from "./domain/services/ModelDownloader";
+import {
+  PixelPackDownloader,
+  createPixelPackItems,
+} from "./domain/services/PixelPackDownloader";
+import {
+  PIXEL_PACK_ITEMS,
+  PIXEL_PACK_SIZE,
+  pixelPackDir,
+  pixelPackPaths,
+} from "./domain/services/pixelPackManifest";
 import { SessionStore } from "./domain/services/SessionStore";
 import { SettingsStore } from "./domain/services/SettingsStore";
 import { StableDiffusionBackend } from "./domain/services/StableDiffusionBackend";
@@ -32,6 +44,7 @@ import {
 import { MODEL } from "./domain/services/modelManifest";
 import { DownloadModel } from "./domain/useCases/DownloadModel";
 import { GenerateImage } from "./domain/useCases/GenerateImage";
+import { GeneratePixelArt } from "./domain/useCases/GeneratePixelArt";
 import { GetSystemStatus } from "./domain/useCases/GetSystemStatus";
 import { registerDomainIpc } from "./ipc";
 import { registerImageProtocol } from "./protocol";
@@ -224,15 +237,58 @@ if (!gotLock) {
       sha256: MODEL.sha256,
       fileName: MODEL.fileName,
     });
+    const packRoot =
+      process.env.PICME_PIXEL_PACK_DIR ??
+      pixelPackDir(join(userData, "models"));
+    const packPaths = pixelPackPaths(packRoot);
     const backend = fake
       ? new FakeBackend()
       : new StableDiffusionBackend({
           binaryResolver,
           hardwareProbe,
           modelPath,
+          modelDirs: [join(userData, "models"), packRoot],
           outputDir: join(userData, "server-output"),
           log,
         });
+
+    const pack = new PixelPackDownloader(
+      createPixelPackItems(
+        PIXEL_PACK_ITEMS.map(
+          (item) =>
+            new ModelDownloader({
+              path: join(packRoot, item.fileName),
+              url: item.url,
+              size: item.size,
+              sha256: item.sha256,
+              fileName: item.fileName,
+            }),
+        ),
+      ),
+    );
+    const generatePixelArt = new GeneratePixelArt({
+      backend,
+      runDgl: (script, outputDir, onProgress, signal) => {
+        if (backend instanceof StableDiffusionBackend) {
+          return backend.runDgl(script, outputDir, onProgress, signal);
+        }
+        const png = Buffer.from(FAKE_PNG_BASE64, "base64");
+        return Promise.resolve({
+          frames: [png, png],
+          elapsedMs: 50,
+        });
+      },
+      images,
+      models: {
+        weights: modelPath,
+        motion: packPaths.motion,
+        clipVision: packPaths.clipVision,
+        ipAdapter: packPaths.ipAdapter,
+        control: packPaths.control,
+        posesDir: packPaths.poses,
+      },
+      outputRoot: join(userData, "server-output"),
+    });
 
     const getSystemStatus = new GetSystemStatus({
       binaryResolver,
@@ -260,6 +316,23 @@ if (!gotLock) {
       images,
     });
     const settingsController = new SettingsController(settings);
+    const pixelPack: PixelPack = fake
+      ? {
+          status: async () => ({
+            state: "ready",
+            downloaded: PIXEL_PACK_SIZE,
+            total: PIXEL_PACK_SIZE,
+            percent: 100,
+            missing: [],
+          }),
+          download: async () => undefined,
+        }
+      : pack;
+    const pixelController = new PixelController({
+      generatePixelArt,
+      pack: pixelPack,
+      send: emit,
+    });
 
     registerDomainIpc({
       system: systemController,
@@ -268,6 +341,7 @@ if (!gotLock) {
       sessions: sessionController,
       settings: settingsController,
       updates: updateController,
+      pixels: pixelController,
     });
     registerImageProtocol(images);
 

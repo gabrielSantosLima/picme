@@ -345,19 +345,39 @@ function colorDistance(a: readonly number[], b: readonly number[]): number {
   );
 }
 
+export function removeChroma(
+  image: RgbaImage,
+  key: Rgb,
+  tolerance = 90,
+): RgbaImage {
+  const out = cloneImage(image);
+  for (let i = 0; i < out.data.length; i += 4) {
+    if (out.data[i + 3] === 0) continue;
+    const distance = Math.max(
+      Math.abs(out.data[i] - key[0]),
+      Math.abs(out.data[i + 1] - key[1]),
+      Math.abs(out.data[i + 2] - key[2]),
+    );
+    if (distance <= tolerance) out.data[i + 3] = 0;
+  }
+  return out;
+}
+
 export function removeBackground(
   image: RgbaImage,
   options: { key?: Rgb; tolerance?: number } = {},
 ): RgbaImage {
   const out = cloneImage(image);
-  const tolerance = options.tolerance ?? 24;
-  const key = options.key ?? cornerKey(out);
-  if (!key) return out;
-
+  const tolerance = options.tolerance ?? 32;
+  const fixedKey = options.key ?? null;
   const visited = new Uint8Array(out.width * out.height);
-  const queue: number[] = [];
+  const queue: {
+    x: number;
+    y: number;
+    key: Rgb;
+  }[] = [];
 
-  const push = (x: number, y: number) => {
+  const push = (x: number, y: number, key: Rgb) => {
     const index = y * out.width + x;
     if (visited[index]) return;
     visited[index] = 1;
@@ -365,43 +385,42 @@ export function removeBackground(
     if (pixel[3] === 0) return;
     if (colorDistance(pixel, key) > tolerance) return;
     out.data[index * 4 + 3] = 0;
-    queue.push(x, y);
+    queue.push({ x, y, key });
   };
 
   for (let x = 0; x < out.width; x += 1) {
-    push(x, 0);
-    push(x, out.height - 1);
+    for (const y of [0, out.height - 1]) {
+      const pixel = getPixel(out, x, y);
+      if (pixel[3] === 0) continue;
+      push(
+        x,
+        y,
+        fixedKey ?? [pixel[0], pixel[1], pixel[2]],
+      );
+    }
   }
   for (let y = 1; y < out.height - 1; y += 1) {
-    push(0, y);
-    push(out.width - 1, y);
+    for (const x of [0, out.width - 1]) {
+      const pixel = getPixel(out, x, y);
+      if (pixel[3] === 0) continue;
+      push(
+        x,
+        y,
+        fixedKey ?? [pixel[0], pixel[1], pixel[2]],
+      );
+    }
   }
 
   while (queue.length > 0) {
-    const y = queue.pop() as number;
-    const x = queue.pop() as number;
-    if (x > 0) push(x - 1, y);
-    if (x < out.width - 1) push(x + 1, y);
-    if (y > 0) push(x, y - 1);
-    if (y < out.height - 1) push(x, y + 1);
+    const current = queue.pop() as { x: number; y: number; key: Rgb };
+    const { x, y, key } = current;
+    if (x > 0) push(x - 1, y, key);
+    if (x < out.width - 1) push(x + 1, y, key);
+    if (y > 0) push(x, y - 1, key);
+    if (y < out.height - 1) push(x, y + 1, key);
   }
 
   return out;
-}
-
-function cornerKey(image: RgbaImage): Rgb | null {
-  const corners = [
-    getPixel(image, 0, 0),
-    getPixel(image, image.width - 1, 0),
-    getPixel(image, 0, image.height - 1),
-    getPixel(image, image.width - 1, image.height - 1),
-  ];
-  let best: number[] | null = null;
-  for (const corner of corners) {
-    if (corner[3] === 0) continue;
-    if (!best || corner[3] > best[3]) best = corner;
-  }
-  return best ? [best[0], best[1], best[2]] : null;
 }
 
 export function addOutline(
@@ -660,6 +679,7 @@ export function postProcess(
   );
 
   if (postprocess.background === "transparent") {
+    result = removeChroma(result, [255, 0, 255], 90);
     result = removeBackground(result);
   }
 

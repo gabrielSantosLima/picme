@@ -14,10 +14,13 @@ import type {
   ImageSaveRequest,
   ModelProgress,
   PicmeApi,
+  PixelGenerationParams,
   Session,
   SessionSummary,
   SystemStatus,
   UpdateStatus,
+  PixelPackStatus,
+  PixelResult,
 } from "../shared/types";
 
 function on<T>(
@@ -92,6 +95,25 @@ const api: PicmeApi = {
     ipcRenderer.invoke("update:download") as Promise<UpdateStatus>,
   installUpdate: () =>
     ipcRenderer.invoke("update:install") as Promise<void>,
+  startPixelGeneration: (
+    params: PixelGenerationParams,
+    jobId: string,
+    sessionId: string,
+  ) =>
+    ipcRenderer.invoke(
+      "pixel:start",
+      params,
+      jobId,
+      sessionId,
+    ) as Promise<{ jobId: string }>,
+  cancelPixelGeneration: () =>
+    ipcRenderer.invoke("pixel:cancel") as Promise<void>,
+  getPixelPackStatus: () =>
+    ipcRenderer.invoke("pixel:packStatus") as Promise<PixelPackStatus>,
+  downloadPixelPack: () =>
+    ipcRenderer.invoke("pixel:packDownload") as Promise<void>,
+  cancelPixelPack: () =>
+    ipcRenderer.invoke("pixel:packCancel") as Promise<void>,
   onModelProgress: (callback: (progress: ModelProgress) => void) =>
     on("model:progress", callback),
   onGenerationProgress: (
@@ -103,6 +125,16 @@ const api: PicmeApi = {
     on("generation:error", callback),
   onUpdateStatus: (callback: (status: UpdateStatus) => void) =>
     on("update:status", callback),
+  onPixelProgress: (
+    callback: (progress: GenerationProgress) => void,
+  ) => on("pixel:progress", callback),
+  onPixelDone: (
+    callback: (payload: { jobId: string; result: PixelResult }) => void,
+  ) => on("pixel:done", callback),
+  onPixelError: (callback: (error: GenerationError) => void) =>
+    on("pixel:error", callback),
+  onPixelPack: (callback: (status: PixelPackStatus) => void) =>
+    on("pixel:pack", callback),
 };
 
 contextBridge.exposeInMainWorld("picme", api);

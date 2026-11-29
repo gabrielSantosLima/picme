@@ -47,6 +47,7 @@ npm run smoke:ui -- --cancel
 npm run smoke:ui -- --generate --result
 npm run smoke:ui -- --fake --sessions
 npm run smoke:ui -- --fake --settings
+npm run smoke:ui -- --fake --pixel
 npm run icons
 npm run dist
 npm run dist:beta
@@ -70,8 +71,10 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
   `--error` and `--cancel` check error/cancel with retry, `--download` checks
   the first-run download, `--generate --result` checks the result actions,
   `--sessions` checks creating and switching sessions, `--settings` checks the
-  diagnostics and updates panels, and `--packaged` tests
-  `dist/win-unpacked/PicMe.exe`.
+  diagnostics and updates panels, `--pixel` runs the character asset flow, and
+  `--packaged` tests `dist/win-unpacked/PicMe.exe`.
+- `PICME_PIXEL_PACK_DIR` overrides the pixel-art model pack directory for
+  development (default `userData/models/pixel`).
 - Services: `StableDiffusionBackend` (sd-server process and HTTP client),
   `ModelDownloader`, `HardwareProbe`, `ImageStore`, `SessionStore`,
   `SettingsStore`, `UpdateService` and `SdServerClient`.
@@ -101,15 +104,32 @@ development; packaged builds read `package.json.channel`.
 
 - Recipes: `src/shared/pixelart/recipes.ts` defines the seven asset types
   (character, creature, item, effect, scene, tile, ui) as plain data.
+- Planning: `src/shared/pixelart/plan.ts` resolves overrides and the DGL
+  fallback mode (full, controlled, identity, fast, seamless, img_gen).
+- DGL: `src/shared/pixelart/dgl.ts` generates the per-type program. Generated
+  programs are compiled by the real `sd-cli --check` in a conditional test.
 - Post-processing: `src/shared/pixelart/postprocess.ts` contains pure
   functions for downscaling, palette extraction, background keying, outlines,
   metrics, sheet composition and recipe-driven post-processing.
+- Execution: `DglRunner` submits to `/sdcpp/v1/dgl/jobs`, polls, cancels and
+  reads the saved frames. `sd-server` runs with `--model-dir` so DGL can read
+  the model pack.
+- Pipeline: `GeneratePixelArt` generates a reference still when the recipe
+  uses IP-Adapter, plans the DGL program, runs it, post-processes every frame
+  with `pngjs` and saves the frames through `ImageStore`. Still types go
+  through `img_gen`.
+- Model pack: `pixelPackManifest.ts` pins the motion module, CLIP Vision,
+  IP-Adapter and OpenPose ControlNet (URL, size, SHA-256);
+  `PixelPackDownloader` reuses `ModelDownloader`. The composer downloads it on
+  demand.
+- Renderer: the composer asset picker selects the type. Pixel results are
+  persisted as `images` on the session message and shown as a frame strip.
 - Both modules are unit-tested and safe to import from the renderer.
 - The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
   Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See
   `PLAN.md` section 13.7 for the findings and DGL constraints.
-- Do not add DGL scripts to the repo; `DglScriptBuilder` will generate them
-  from the recipe.
+- Do not add DGL scripts to the repo; `DglScriptBuilder` generates them from
+  the recipe.
 
 ## Updates
 

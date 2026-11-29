@@ -1,0 +1,215 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type {
+  GeneratedImage,
+  GenerationParams,
+  PixelGenerationParams,
+  PixelResult,
+} from "../../../shared/types";
+import {
+  planPixelAsset,
+  type PixelAssetPlan,
+} from "../../../shared/pixelart/plan";
+import { postProcessPng } from "../services/ImagePostProcess";
+import type {
+  BackendProgress,
+  ImageBackend,
+} from "../services/ImageBackend";
+import type { ImageStore } from "../services/ImageStore";
+
+export type PixelArtModels = {
+  weights: string;
+  motion: string;
+  clipVision: string;
+  ipAdapter: string;
+  control: string;
+  posesDir: string;
+};
+
+export type DglRun = (
+  script: string,
+  outputDir: string,
+  onProgress: (progress: BackendProgress) => void,
+  signal: AbortSignal,
+) => Promise<{ frames: Buffer[]; elapsedMs: number }>;
+
+export class GeneratePixelArt {
+  constructor(
+    private readonly deps: {
+      backend: ImageBackend;
+      runDgl: DglRun;
+      images: ImageStore;
+      models: PixelArtModels;
+      outputRoot: string;
+    },
+  ) {}
+
+  async execute(
+    sessionId: string,
+    params: PixelGenerationParams,
+    onProgress: (progress: BackendProgress) => void,
+    signal: AbortSignal,
+  ): Promise<PixelResult> {
+    const seed =
+      params.seed >= 0 ? params.seed : randomInt(0, 2 ** 31 - 1);
+    const jobDir = join(
+      this.deps.outputRoot,
+      `pixel-${sessionId}-${Date.now()}-${randomUUID().slice(0, 8)}`,
+    );
+    await rm(jobDir, { recursive: true, force: true });
+    await mkdir(jobDir, { recursive: true });
+
+    const basePlan = this.plan(params, seed, jobDir);
+    const started = Date.now();
+
+    if (basePlan.mode === "none") {
+      const still = await this.generateStill(
+        basePlan.prompt,
+        params,
+        seed,
+        onProgress,
+        signal,
+      );
+      const image = await this.saveFrame(
+        sessionId,
+        postProcessPng(still.png, basePlan.recipe),
+        basePlan,
+        still.seed,
+        Date.now() - started,
+      );
+      return {
+        mode: basePlan.mode,
+        images: [image],
+        elapsedMs: image.elapsedMs,
+      };
+    }
+
+    let reference: string | undefined;
+    if (basePlan.recipe.generation.reference === "ip-adapter") {
+      const still = await this.generateStill(
+        basePlan.prompt,
+        params,
+        seed,
+        onProgress,
+        signal,
+      );
+      reference = join(jobDir, "reference.png");
+      await writeFile(reference, still.png);
+    }
+
+    const plan = this.plan(params, seed, jobDir, reference);
+    if (!plan.script) {
+      throw new Error("The pixel-art recipe did not produce a DGL program.");
+    }
+
+    const result = await this.deps.runDgl(
+      plan.script,
+      jobDir,
+      onProgress,
+      signal,
+    );
+    const images: GeneratedImage[] = [];
+    for (const frame of result.frames) {
+      images.push(
+        await this.saveFrame(
+          sessionId,
+          postProcessPng(frame, plan.recipe),
+          plan,
+          seed,
+          result.elapsedMs,
+        ),
+      );
+    }
+
+    return { mode: plan.mode, images, elapsedMs: result.elapsedMs };
+  }
+
+  private plan(
+    params: PixelGenerationParams,
+    seed: number,
+    jobDir: string,
+    reference?: string,
+  ): PixelAssetPlan {
+    return planPixelAsset({
+      type: params.assetType,
+      prompt: params.prompt,
+      negativePrompt: params.negativePrompt,
+      seed,
+      models: {
+        weights: this.deps.models.weights,
+        motion: this.deps.models.motion,
+        clipVision: this.deps.models.clipVision,
+        ipAdapter: this.deps.models.ipAdapter,
+        control: this.deps.models.control,
+      },
+      inputs: {
+        reference,
+        posesDir: existsSync(this.deps.models.posesDir)
+          ? this.deps.models.posesDir
+          : undefined,
+      },
+      outputDir: jobDir,
+      includeVideo: false,
+      overrides: {
+        width: params.width,
+        height: params.height,
+        steps: params.steps,
+      },
+    });
+  }
+
+  private async generateStill(
+    prompt: string,
+    params: PixelGenerationParams,
+    seed: number,
+    onProgress: (progress: BackendProgress) => void,
+    signal: AbortSignal,
+  ): Promise<{ png: Buffer; seed: number }> {
+    const still: GenerationParams = {
+      prompt,
+      negativePrompt: params.negativePrompt,
+      width: params.width,
+      height: params.height,
+      steps: Math.max(20, params.steps),
+      cfgScale: 7,
+      seed,
+      sampler: "euler_a",
+    };
+    return this.deps.backend.generate(still, onProgress, signal);
+  }
+
+  private async saveFrame(
+    sessionId: string,
+    png: Buffer,
+    plan: PixelAssetPlan,
+    seed: number,
+    elapsedMs: number,
+  ): Promise<GeneratedImage> {
+    const id = randomUUID();
+    const filePath = await this.deps.images.save(sessionId, id, png);
+    return {
+      id,
+      sessionId,
+      filePath,
+      url: this.deps.images.toUrl(sessionId, id),
+      width: plan.recipe.postprocess.grid.width,
+      height: plan.recipe.postprocess.grid.height,
+      seed,
+      params: {
+        prompt: plan.prompt,
+        negativePrompt: plan.negativePrompt,
+        width: plan.recipe.generation.width,
+        height: plan.recipe.generation.height,
+        steps: plan.recipe.generation.steps,
+        cfgScale: plan.recipe.generation.cfg,
+        seed,
+        sampler: plan.recipe.generation.sampler,
+      },
+      elapsedMs,
+      createdAt: Date.now(),
+      assetType: plan.recipe.assetType,
+    };
+  }
+}

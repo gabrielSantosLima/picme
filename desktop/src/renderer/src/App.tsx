@@ -4,7 +4,10 @@ import type {
   GeneratedImage,
   GenerationParams,
   ModelProgress,
+  PixelGenerationParams,
+  PixelPackStatus,
 } from "@shared/types";
+import type { AssetType } from "@shared/pixelart/recipes";
 import { ChatTranscript } from "./components/chat/ChatTranscript";
 import { Composer } from "./components/chat/Composer";
 import { EmptyState } from "./components/chat/EmptyState";
@@ -25,6 +28,10 @@ export default function App() {
   const [modelProgress, setModelProgress] =
     useState<ModelProgress | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [assetType, setAssetType] = useState<AssetType | "none">("none");
+  const [packStatus, setPackStatus] = useState<PixelPackStatus | null>(
+    null,
+  );
   const { status, error: statusError, refresh, setStatus } =
     useSystemStatus();
   const { t } = useI18n();
@@ -46,6 +53,9 @@ export default function App() {
   const addUser = useChatStore((state) => state.addUser);
   const addGeneration = useChatStore(
     (state) => state.addGeneration,
+  );
+  const addPixelGeneration = useChatStore(
+    (state) => state.addPixelGeneration,
   );
   const options = useGenerationStore((state) => state.options);
   const setOptions = useGenerationStore((state) => state.setOptions);
@@ -71,6 +81,39 @@ export default function App() {
       .catch((error) => console.error("app:info", error));
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    window.picme
+      .getPixelPackStatus()
+      .then(setPackStatus)
+      .catch((error) => console.error("pixel:pack", error));
+
+    const offProgress = window.picme.onPixelProgress((progress) => {
+      useChatStore.getState().updateProgress(progress.jobId, progress);
+    });
+    const offDone = window.picme.onPixelDone(({ jobId, result }) => {
+      useChatStore.getState().finishPixel(jobId, result);
+      setGenerating(false);
+    });
+    const offError = window.picme.onPixelError((error) => {
+      useChatStore.getState().failGeneration(
+        error.jobId,
+        error.cancelled
+          ? translate(useUiStore.getState().locale, "chat.cancelled")
+          : error.message,
+        error.cancelled,
+      );
+      setGenerating(false);
+    });
+    const offPack = window.picme.onPixelPack(setPackStatus);
+
+    return () => {
+      offProgress();
+      offDone();
+      offError();
+      offPack();
     };
   }, []);
 
@@ -147,11 +190,41 @@ export default function App() {
     }
   };
 
+  const runPixelGeneration = async (params: PixelGenerationParams) => {
+    if (generating || !activeSessionId) return;
+    const jobId = crypto.randomUUID();
+    addPixelGeneration(jobId, t("chat.generating"), params);
+    setGenerating(true);
+
+    try {
+      await window.picme.startPixelGeneration(
+        params,
+        jobId,
+        activeSessionId,
+      );
+    } catch (error) {
+      useChatStore.getState().failGeneration(
+        jobId,
+        error instanceof Error ? error.message : String(error),
+        false,
+      );
+      setGenerating(false);
+    }
+  };
+
   const handleSend = () => {
     const text = draft.trim();
     if (!text || generating || !activeSessionId) return;
     addUser(text);
-    void runGeneration({ ...options, prompt: text });
+    if (assetType === "none") {
+      void runGeneration({ ...options, prompt: text });
+    } else {
+      void runPixelGeneration({
+        ...options,
+        prompt: text,
+        assetType,
+      });
+    }
   };
 
   const handleCancel = () => {
@@ -167,6 +240,14 @@ export default function App() {
 
   const handleRegenerate = (image: GeneratedImage) => {
     if (generating) return;
+    if (image.assetType) {
+      void runPixelGeneration({
+        ...image.params,
+        seed: -1,
+        assetType: image.assetType,
+      });
+      return;
+    }
     void runGeneration({ ...image.params, seed: -1 });
   };
 
@@ -274,6 +355,10 @@ export default function App() {
               options={options}
               onOptionsChange={setOptions}
               onResetOptions={resetOptions}
+              assetType={assetType}
+              onAssetTypeChange={setAssetType}
+              packStatus={packStatus}
+              onDownloadPack={() => void window.picme.downloadPixelPack()}
             />
           </>
         ) : (

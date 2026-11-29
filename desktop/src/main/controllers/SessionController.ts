@@ -16,6 +16,18 @@ const messageSchema = z.object({
   text: z.string().max(20_000),
   jobId: z.string().max(128).optional(),
   image: z.unknown().optional(),
+  images: z.unknown().optional(),
+  assetType: z
+    .enum([
+      "character",
+      "creature",
+      "item",
+      "effect",
+      "scene",
+      "tile",
+      "ui",
+    ])
+    .optional(),
   params: z.unknown().optional(),
   cancelled: z.boolean().optional(),
 });

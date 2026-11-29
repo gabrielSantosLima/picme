@@ -88,13 +88,39 @@ export function ChatTranscript({
                     ) : null}
                   </div>
                 ) : message.image ? (
-                  <GenerationImageCard
-                    image={message.image}
-                    onDownload={onDownload}
-                    onRegenerate={onRegenerate}
-                    onCopySeed={onCopySeed}
-                    onReveal={onReveal}
-                  />
+                  <div>
+                    <GenerationImageCard
+                      image={message.image}
+                      onDownload={onDownload}
+                      onRegenerate={onRegenerate}
+                      onCopySeed={onCopySeed}
+                      onReveal={onReveal}
+                    />
+                    {message.images && message.images.length > 1 ? (
+                      <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
+                        <span className="shrink-0 text-[10px] text-zinc-500">
+                          {t("chat.frames", {
+                            count: message.images.length,
+                          })}
+                        </span>
+                        {message.images.map((frame, index) => (
+                          <button
+                            key={frame.id}
+                            type="button"
+                            onClick={() => onDownload(frame)}
+                            title={`${index + 1}`}
+                            className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/20 transition hover:border-violet-400/40"
+                          >
+                            <img
+                              src={frame.url}
+                              alt=""
+                              className="h-full w-full object-contain"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 ) : (
                   <div className="rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.03] px-4 py-3">
                     {message.progress?.preview ? (

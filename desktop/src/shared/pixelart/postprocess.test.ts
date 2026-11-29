@@ -14,6 +14,7 @@ import {
   measureFrame,
   postProcess,
   removeBackground,
+  removeChroma,
   seamScore,
   setPixel,
   transparency,
@@ -108,6 +109,28 @@ describe("background and outline", () => {
     expect(getPixel(out, 1, 1)[3]).toBe(255);
     expect(getPixel(out, 2, 2)[3]).toBe(255);
     expect(transparency(out)).toBeCloseTo(16 / 25);
+  });
+
+  it("removes chroma-keyed pixels globally", () => {
+    const source = image(3, 1, (x) =>
+      x === 1 ? RED : [255, 20, 255, 255],
+    );
+    const out = removeChroma(source, [255, 0, 255], 90);
+    expect(getPixel(out, 0, 0)[3]).toBe(0);
+    expect(getPixel(out, 2, 0)[3]).toBe(0);
+    expect(getPixel(out, 1, 0)).toEqual([255, 0, 0, 255]);
+  });
+
+  it("removes a soft background from every border seed", () => {
+    const source = image(6, 6, (x, y) => {
+      if (x >= 2 && x <= 3 && y >= 2 && y <= 3) return RED;
+      const shade = 200 + ((x + y) % 4) * 3;
+      return [shade, shade, shade, 255];
+    });
+    const out = removeBackground(source);
+    expect(getPixel(out, 0, 0)[3]).toBe(0);
+    expect(getPixel(out, 5, 5)[3]).toBe(0);
+    expect(getPixel(out, 2, 2)[3]).toBe(255);
   });
 
   it("wraps opaque pixels with an outline", () => {

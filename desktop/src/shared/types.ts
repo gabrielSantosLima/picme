@@ -1,5 +1,8 @@
 export type Channel = "development" | "beta" | "production";
 
+import type { AssetType } from "./pixelart/recipes";
+
+
 export type AppInfo = {
   name: string;
   version: string;
@@ -81,6 +84,7 @@ export type GeneratedImage = {
   height: number;
   seed: number;
   params: GenerationParams;
+  assetType?: AssetType;
   elapsedMs: number;
   createdAt: number;
 };
@@ -92,6 +96,8 @@ export type SessionMessage = {
   text: string;
   jobId?: string;
   image?: GeneratedImage;
+  images?: GeneratedImage[];
+  assetType?: AssetType;
   params?: GenerationParams;
   cancelled?: boolean;
 };
@@ -174,6 +180,26 @@ export type UpdateStatus = {
   releaseUrl: string;
 };
 
+export type PixelGenerationParams = GenerationParams & {
+  assetType: AssetType;
+};
+
+export type PixelResult = {
+  mode: string;
+  images: GeneratedImage[];
+  elapsedMs: number;
+};
+
+export type PixelPackStatus = {
+  state: "missing" | "downloading" | "ready" | "error";
+  downloaded: number;
+  total: number;
+  percent: number;
+  missing: string[];
+  current?: string;
+  error?: string;
+};
+
 export type PicmeApi = {
   getAppInfo: () => Promise<AppInfo>;
   getSystemStatus: () => Promise<SystemStatus>;
@@ -206,6 +232,15 @@ export type PicmeApi = {
   checkForUpdates: () => Promise<UpdateStatus>;
   downloadUpdate: () => Promise<UpdateStatus>;
   installUpdate: () => Promise<void>;
+  startPixelGeneration: (
+    params: PixelGenerationParams,
+    jobId: string,
+    sessionId: string,
+  ) => Promise<{ jobId: string }>;
+  cancelPixelGeneration: () => Promise<void>;
+  getPixelPackStatus: () => Promise<PixelPackStatus>;
+  downloadPixelPack: () => Promise<void>;
+  cancelPixelPack: () => Promise<void>;
   onModelProgress: (callback: (progress: ModelProgress) => void) => () => void;
   onGenerationProgress: (
     callback: (progress: GenerationProgress) => void,
@@ -215,4 +250,16 @@ export type PicmeApi = {
     callback: (error: GenerationError) => void,
   ) => () => void;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
+  onPixelProgress: (
+    callback: (progress: GenerationProgress) => void,
+  ) => () => void;
+  onPixelDone: (
+    callback: (payload: { jobId: string; result: PixelResult }) => void,
+  ) => () => void;
+  onPixelError: (
+    callback: (error: GenerationError) => void,
+  ) => () => void;
+  onPixelPack: (
+    callback: (status: PixelPackStatus) => void,
+  ) => () => void;
 };

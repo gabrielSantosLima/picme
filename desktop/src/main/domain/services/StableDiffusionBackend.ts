@@ -10,6 +10,7 @@ import type {
 import { BinaryResolver } from "./BinaryResolver";
 import { HardwareProbe } from "./HardwareProbe";
 import { SdServerClient } from "./SdServerClient";
+import { DglRunner, type DglRunResult } from "./DglRunner";
 import {
   BinaryMissingError,
   CancelledError,
@@ -69,6 +70,7 @@ export class StableDiffusionBackend implements ImageBackend {
       binaryResolver: BinaryResolver;
       hardwareProbe: HardwareProbe;
       modelPath: string;
+      modelDirs?: string[];
       outputDir: string;
       log: Logger;
     },
@@ -109,6 +111,10 @@ export class StableDiffusionBackend implements ImageBackend {
       "--no-media-view",
       "--output-dir",
       this.options.outputDir,
+      ...(this.options.modelDirs ?? []).flatMap((dir) => [
+        "--model-dir",
+        dir,
+      ]),
       "--log-level",
       "info",
     ];
@@ -288,6 +294,23 @@ export class StableDiffusionBackend implements ImageBackend {
     } finally {
       this.activeJobId = null;
     }
+  }
+
+  async runDgl(
+    script: string,
+    outputDir: string,
+    onProgress: (progress: BackendProgress) => void,
+    signal: AbortSignal,
+  ): Promise<DglRunResult> {
+    await this.start();
+    const client = this.client;
+    if (!client) throw new Error("sd-server is not running.");
+    return new DglRunner({ client }).run(
+      script,
+      outputDir,
+      onProgress,
+      signal,
+    );
   }
 
   async cancel(): Promise<void> {

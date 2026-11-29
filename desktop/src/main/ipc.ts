@@ -7,6 +7,7 @@ import type {
 } from "../shared/types";
 import type { GenerationController } from "./controllers/GenerationController";
 import type { ModelController } from "./controllers/ModelController";
+import type { PixelController } from "./controllers/PixelController";
 import type { SessionController } from "./controllers/SessionController";
 import type { SettingsController } from "./controllers/SettingsController";
 import type { SystemController } from "./controllers/SystemController";
@@ -19,6 +20,7 @@ export function registerDomainIpc(deps: {
   sessions: SessionController;
   settings: SettingsController;
   updates: UpdateController;
+  pixels: PixelController;
 }): void {
   ipcMain.handle("system:status", () => deps.system.status());
   ipcMain.handle("model:download", () => deps.model.download());
@@ -76,4 +78,18 @@ export function registerDomainIpc(deps: {
   ipcMain.handle("update:check", () => deps.updates.check());
   ipcMain.handle("update:download", () => deps.updates.download());
   ipcMain.handle("update:install", () => deps.updates.install());
+
+  ipcMain.handle(
+    "pixel:start",
+    (
+      _event,
+      params: unknown,
+      jobId: string,
+      sessionId: string,
+    ) => deps.pixels.start(params, jobId, sessionId),
+  );
+  ipcMain.handle("pixel:cancel", () => deps.pixels.cancel());
+  ipcMain.handle("pixel:packStatus", () => deps.pixels.packStatus());
+  ipcMain.handle("pixel:packDownload", () => deps.pixels.downloadPack());
+  ipcMain.handle("pixel:packCancel", () => deps.pixels.cancelPack());
 }

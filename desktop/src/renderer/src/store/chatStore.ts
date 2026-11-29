@@ -2,6 +2,8 @@ import type {
   GeneratedImage,
   GenerationParams,
   GenerationProgress,
+  PixelGenerationParams,
+  PixelResult,
   Session,
   SessionMessage,
   SessionSummary,
@@ -33,6 +35,11 @@ type ChatState = {
     text: string,
     params: GenerationParams,
   ) => string;
+  addPixelGeneration: (
+    jobId: string,
+    text: string,
+    params: PixelGenerationParams,
+  ) => string;
   updateProgress: (
     jobId: string,
     progress: GenerationProgress,
@@ -41,6 +48,7 @@ type ChatState = {
     jobId: string,
     image: GeneratedImage,
   ) => void;
+  finishPixel: (jobId: string, result: PixelResult) => void;
   failGeneration: (
     jobId: string,
     message: string,
@@ -305,6 +313,27 @@ export const useChatStore = create<ChatState>((set, get) => {
       return id;
     },
 
+    addPixelGeneration: (jobId, text, params) => {
+      const id = messageId();
+      const { assetType, ...generation } = params;
+      set((state) => ({
+        messages: [
+          ...state.messages,
+          {
+            id,
+            role: "assistant",
+            kind: "generation",
+            text,
+            jobId,
+            assetType,
+            params: generation,
+          },
+        ],
+      }));
+      void enqueueSave();
+      return id;
+    },
+
     updateProgress: (jobId, progress) => {
       set((state) => ({
         messages: state.messages.map((message) =>
@@ -321,6 +350,27 @@ export const useChatStore = create<ChatState>((set, get) => {
                 ...message,
                 kind: "generation",
                 image,
+                progress: undefined,
+                text: "",
+              }
+            : message,
+        ),
+      }));
+      void enqueueSave();
+    },
+
+    finishPixel: (jobId, result) => {
+      const first = result.images[0];
+      if (!first) return;
+      set((state) => ({
+        messages: state.messages.map((message) =>
+          message.jobId === jobId
+            ? {
+                ...message,
+                kind: "generation",
+                image: first,
+                images: result.images,
+                params: first.params,
                 progress: undefined,
                 text: "",
               }

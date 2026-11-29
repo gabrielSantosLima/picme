@@ -62,6 +62,15 @@ export class SdServerClient {
     return (await response.json()) as { id: string };
   }
 
+  async submitDgl(source: string): Promise<{ id: string }> {
+    const response = await this.request("/sdcpp/v1/dgl/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source }),
+    });
+    return (await response.json()) as { id: string };
+  }
+
   async job(id: string): Promise<SdJob> {
     const response = await this.request(
       `/sdcpp/v1/jobs/${encodeURIComponent(id)}`,

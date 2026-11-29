@@ -32,6 +32,33 @@ async function startServer() {
       return;
     }
 
+    if (request.url === "/sdcpp/v1/dgl/jobs") {
+      let body = "";
+      request.on("data", (chunk) => {
+        body += chunk.toString();
+      });
+      request.on("end", () => {
+        const payload = JSON.parse(body) as { source?: string };
+        const valid =
+          payload.source?.includes("# version: 0.0.0") ?? false;
+        response.writeHead(valid ? 202 : 400, {
+          "content-type": "application/json",
+        });
+        response.end(
+          JSON.stringify(
+            valid
+              ? {
+                  id: "dgl-1",
+                  status: "queued",
+                  poll_url: "/sdcpp/v1/jobs/dgl-1",
+                }
+              : { error: "Expected non-empty UTF-8 source" },
+          ),
+        );
+      });
+      return;
+    }
+
     if (request.url === "/sdcpp/v1/jobs/job-1") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(
@@ -83,5 +110,11 @@ describe("SdServerClient", () => {
     );
 
     await expect(client.cancel("job-1")).resolves.toBeUndefined();
+
+    const dgl = await client.submitDgl(
+      "# version: 0.0.0\nfn main() { return 1 }\n",
+    );
+    expect(dgl.id).toBe("dgl-1");
+    await expect(client.submitDgl("")).rejects.toThrow();
   });
 });

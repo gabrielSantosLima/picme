@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  FiDownload,
   FiHash,
   FiMaximize2,
   FiSend,
@@ -7,7 +8,10 @@ import {
   FiSquare,
   FiX,
 } from "react-icons/fi";
+import type { AssetType } from "@shared/pixelart/recipes";
+import type { PixelPackStatus } from "@shared/types";
 import { useI18n } from "../../hooks/useI18n";
+import type { MessageKey } from "../../i18n";
 import type { GenerationOptions } from "../../store/generationStore";
 
 type Props = {
@@ -19,10 +23,30 @@ type Props = {
   options: GenerationOptions;
   onOptionsChange: (patch: Partial<GenerationOptions>) => void;
   onResetOptions: () => void;
+  assetType: AssetType | "none";
+  onAssetTypeChange: (type: AssetType | "none") => void;
+  packStatus: PixelPackStatus | null;
+  onDownloadPack: () => void;
 };
 
 const SIZES = ["256x256", "384x384", "512x512", "512x768", "768x512"];
 const SAMPLERS = ["euler_a", "euler", "dpm++2m", "ddim"];
+const ASSET_TYPES: (AssetType | "none")[] = [
+  "none",
+  "character",
+  "creature",
+  "item",
+  "effect",
+  "scene",
+  "tile",
+  "ui",
+];
+const DGL_TYPES: (AssetType | "none")[] = [
+  "character",
+  "creature",
+  "effect",
+  "tile",
+];
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none transition focus:border-violet-400/50";
 
@@ -35,12 +59,22 @@ export function Composer({
   options,
   onOptionsChange,
   onResetOptions,
+  assetType,
+  onAssetTypeChange,
+  packStatus,
+  onDownloadPack,
 }: Props) {
   const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const canSend = value.trim().length > 0 && !generating;
+  const needsPack = DGL_TYPES.includes(assetType);
+  const packReady = packStatus?.state === "ready";
+  const packDownloading = packStatus?.state === "downloading";
+  const canSend =
+    value.trim().length > 0 &&
+    !generating &&
+    (!needsPack || packReady);
 
   useEffect(() => {
     const element = textareaRef.current;
@@ -217,6 +251,47 @@ export function Composer({
         ) : null}
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2 shadow-2xl shadow-black/30 backdrop-blur">
+          <div className="flex items-center gap-1 overflow-x-auto px-1 pb-1.5 pt-0.5">
+            {ASSET_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => onAssetTypeChange(type)}
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] transition ${
+                  assetType === type
+                    ? "border-violet-400/50 bg-violet-400/15 text-violet-100"
+                    : "border-transparent text-zinc-500 hover:border-white/10 hover:text-zinc-300"
+                }`}
+              >
+                {t(`asset.${type}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+
+          {needsPack && !packReady ? (
+            <div className="mx-1 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-2.5 py-1.5 text-[10px] text-amber-200">
+              <span className="truncate">
+                {packDownloading
+                  ? t("pack.downloading", {
+                      percent: packStatus?.percent ?? 0,
+                    })
+                  : packStatus?.state === "error"
+                    ? t("pack.failed")
+                    : t("pack.required")}
+              </span>
+              {!packDownloading ? (
+                <button
+                  type="button"
+                  onClick={onDownloadPack}
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/30 px-2 py-1 text-[10px] text-amber-100 transition hover:bg-amber-300/10"
+                >
+                  <FiDownload className="h-3 w-3" />
+                  {t("pack.download")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <textarea
             ref={textareaRef}
             value={value}

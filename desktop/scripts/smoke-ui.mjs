@@ -202,6 +202,32 @@ try {
   }
   console.log(text.replace(/\s+/g, " ").trim().slice(0, 800));
 
+  if (process.argv.includes("--pixel")) {
+    await startNewChat(webSocketUrl);
+    const chip = await clickText(webSocketUrl, /^(Personagem|Character)$/);
+    await fillPrompt(webSocketUrl, "a green slime, pixel art");
+    await clickText(webSocketUrl, /Gerar|Generate/);
+
+    const deadline = Date.now() + 300_000;
+    let frames = 0;
+    let strip = false;
+    while (Date.now() < deadline) {
+      frames = await evaluate(
+        webSocketUrl,
+        `document.querySelectorAll("main img[src^='picme://']").length`,
+      );
+      const text = await evaluate(webSocketUrl, "document.body.innerText");
+      strip = /frames/i.test(text);
+      if (frames >= 2 && strip) break;
+      await sleep(1000);
+    }
+    console.log("pixel chip", chip, "frames", frames, "strip", strip);
+    await sleep(1200);
+    if (!chip || frames < 2 || !strip) {
+      throw new Error("Pixel asset generation did not render frames.");
+    }
+  }
+
   if (process.argv.includes("--sessions")) {
     await startNewChat(webSocketUrl);
     await fillPrompt(webSocketUrl, "a green slime, pixel art");
