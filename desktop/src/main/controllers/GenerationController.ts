@@ -34,6 +34,11 @@ const generationSchema = z
   .strict();
 
 const jobIdSchema = z.string().uuid();
+const sessionIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/);
 
 export class GenerationController {
   private active: {
@@ -51,9 +56,11 @@ export class GenerationController {
   async start(
     params: GenerationParams,
     jobId: string,
+    sessionId: string,
   ): Promise<{ jobId: string }> {
     const parsed = generationSchema.parse(params);
     const id = jobIdSchema.parse(jobId);
+    const session = sessionIdSchema.parse(sessionId);
 
     if (this.active) {
       throw new Error("A generation is already running.");
@@ -61,12 +68,13 @@ export class GenerationController {
 
     const controller = new AbortController();
     this.active = { jobId: id, controller };
-    void this.run(id, parsed, controller);
+    void this.run(id, session, parsed, controller);
     return { jobId: id };
   }
 
   private async run(
     jobId: string,
+    sessionId: string,
     params: z.infer<typeof generationSchema>,
     controller: AbortController,
   ): Promise<void> {
@@ -82,6 +90,7 @@ export class GenerationController {
 
     try {
       const image = await this.deps.generateImage.execute(
+        sessionId,
         params,
         (progress) => {
           send("generation:progress", {

@@ -151,7 +151,7 @@ async function waitForImage(
       await evaluate(
         webSocketUrl,
         `(() => {
-          const image = [...document.querySelectorAll("img")].find(
+          const image = [...document.querySelectorAll("main img")].find(
             (item) =>
               item.src.startsWith("picme://") &&
               item.src !== ${JSON.stringify(exclude)},
@@ -171,6 +171,12 @@ async function waitForImage(
     await sleep(500);
   }
   throw new Error("The image did not appear.");
+}
+
+async function startNewChat(webSocketUrl) {
+  const clicked = await clickText(webSocketUrl, /Novo chat|New chat/);
+  await sleep(500);
+  return clicked;
 }
 
 try {
@@ -195,6 +201,107 @@ try {
     await sleep(500);
   }
   console.log(text.replace(/\s+/g, " ").trim().slice(0, 800));
+
+  if (process.argv.includes("--sessions")) {
+    await startNewChat(webSocketUrl);
+    await fillPrompt(webSocketUrl, "a green slime, pixel art");
+    await clickText(webSocketUrl, /Gerar|Generate/);
+    const firstImage = await waitForImage(webSocketUrl);
+    await sleep(500);
+    const firstTitle = await evaluate(
+      webSocketUrl,
+      'document.querySelector("header .truncate")?.textContent ?? ""',
+    );
+    console.log("session one", firstTitle, firstImage);
+    if (!/a green slime/i.test(firstTitle)) {
+      throw new Error("The first session title did not update.");
+    }
+
+    const created = await startNewChat(webSocketUrl);
+    await fillPrompt(webSocketUrl, "a second slime, pixel art");
+    await clickText(webSocketUrl, /Gerar|Generate/);
+    const secondImage = await waitForImage(webSocketUrl);
+    await sleep(500);
+    const secondTitle = await evaluate(
+      webSocketUrl,
+      'document.querySelector("header .truncate")?.textContent ?? ""',
+    );
+    console.log("session two", created, secondTitle, secondImage);
+    if (!/a second slime/i.test(secondTitle)) {
+      throw new Error("The second session title did not update.");
+    }
+
+    const switched = await clickText(
+      webSocketUrl,
+      /a green slime, pixel art/,
+    );
+    await sleep(700);
+    const restoredTitle = await evaluate(
+      webSocketUrl,
+      'document.querySelector("header .truncate")?.textContent ?? ""',
+    );
+    console.log("session switched", switched, restoredTitle);
+    if (!/a green slime/i.test(restoredTitle)) {
+      throw new Error("Session switching did not restore the first session.");
+    }
+  }
+
+  if (process.argv.includes("--settings")) {
+    const opened = await evaluate(
+      webSocketUrl,
+      `(() => {
+        const button = [...document.querySelectorAll("button")].find((item) =>
+          /configurações|settings/i.test(
+            item.getAttribute("aria-label") ?? "",
+          ),
+        );
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`,
+    );
+    await sleep(400);
+    const panelText = await evaluate(webSocketUrl, "document.body.innerText");
+    const diagnostics = /diagnósticos|diagnostics/i.test(panelText);
+    const logs = /abrir pasta de logs|open logs folder/i.test(panelText);
+    const updates = /atualizações|updates/i.test(panelText);
+    console.log(
+      "settings opened",
+      opened,
+      "diagnostics",
+      diagnostics,
+      "logs",
+      logs,
+      "updates",
+      updates,
+    );
+    if (!opened || !diagnostics || !logs || !updates) {
+      throw new Error("Settings diagnostics did not render.");
+    }
+
+    const copy = await clickText(
+      webSocketUrl,
+      /Copiar diagnósticos|Copy diagnostics/i,
+    );
+    await sleep(400);
+    const copied = /Copiado|Copied/.test(
+      await evaluate(webSocketUrl, "document.body.innerText"),
+    );
+    console.log("diagnostics copy", copy, copied);
+    if (!copy || !copied) {
+      throw new Error("Diagnostics copy did not run.");
+    }
+
+    await evaluate(
+      webSocketUrl,
+      `(() => {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape" }),
+        );
+        return true;
+      })()`,
+    );
+  }
 
   if (process.argv.includes("--options")) {
     const opened = await evaluate(
@@ -246,6 +353,7 @@ try {
   }
 
   if (errorMode) {
+    await startNewChat(webSocketUrl);
     await fillPrompt(webSocketUrl, "[fail] a green slime");
     await clickText(webSocketUrl, /Gerar|Generate/);
     await waitForText(
@@ -267,6 +375,7 @@ try {
   }
 
   if (cancelMode) {
+    await startNewChat(webSocketUrl);
     await fillPrompt(webSocketUrl, "a green slime");
     await clickText(webSocketUrl, /Gerar|Generate/);
     await waitForText(
@@ -341,6 +450,7 @@ try {
   }
 
   if (process.argv.includes("--generate")) {
+    await startNewChat(webSocketUrl);
     const prompt = "a green slime, pixel art, transparent background";
     const filled = await evaluate(
       webSocketUrl,
@@ -379,7 +489,7 @@ try {
         await evaluate(
           webSocketUrl,
           `(() => {
-            const image = [...document.querySelectorAll("img")].find((item) =>
+            const image = [...document.querySelectorAll("main img")].find((item) =>
               item.src.startsWith("picme://"),
             );
             return JSON.stringify({
@@ -387,7 +497,7 @@ try {
               width: image?.naturalWidth ?? 0,
               complete: image?.complete ?? false,
               preview: Boolean(
-                document.querySelector('img[src^="data:image/png"]'),
+                document.querySelector('main img[src^="data:image/png"]'),
               ),
               failed: /Falha na geração|Generation failed/.test(
                 document.body.innerText,

@@ -1,7 +1,14 @@
-import { copyFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dialog, shell } from "electron";
+import { copyFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  app,
+  clipboard,
+  dialog,
+  shell,
+} from "electron";
 import type {
+  AppPaths,
   ImageSaveRequest,
   SystemStatus,
 } from "../../shared/types";
@@ -49,5 +56,48 @@ export class SystemController {
       throw new Error("Image not found.");
     }
     shell.showItemInFolder(target);
+  }
+
+  getPaths(): AppPaths {
+    const userData = app.getPath("userData");
+    return {
+      userData,
+      logs: join(userData, "logs"),
+      models: join(userData, "models"),
+      images: join(userData, "images"),
+      sessions: join(userData, "sessions"),
+      settings: join(userData, "settings.json"),
+    };
+  }
+
+  async openLogsFolder(): Promise<void> {
+    const paths = this.getPaths();
+    await mkdir(paths.logs, { recursive: true });
+    await shell.openPath(paths.logs);
+  }
+
+  async openDataFolder(): Promise<void> {
+    await shell.openPath(this.getPaths().userData);
+  }
+
+  async copyDiagnostics(): Promise<void> {
+    const status = await this.deps.getSystemStatus.execute();
+    const paths = this.getPaths();
+    clipboard.writeText(
+      [
+        `PicMe Desktop ${app.getVersion()}`,
+        `name: ${app.getName()}`,
+        `platform: ${process.platform} ${process.arch}`,
+        `packaged: ${app.isPackaged}`,
+        `backend: ${status.hardware?.backend ?? "unknown"}`,
+        `device: ${
+          status.hardware?.gpu ??
+          status.hardware?.cpu ??
+          "unknown"
+        }`,
+        `model: ${status.model.state}`,
+        `userData: ${paths.userData}`,
+      ].join("\n"),
+    );
   }
 }

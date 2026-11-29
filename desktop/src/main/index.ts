@@ -12,13 +12,23 @@ import type { AppInfo } from "../shared/types";
 import { CHANNELS, resolveChannel } from "./channels";
 import { GenerationController } from "./controllers/GenerationController";
 import { ModelController } from "./controllers/ModelController";
+import { SessionController } from "./controllers/SessionController";
+import { SettingsController } from "./controllers/SettingsController";
 import { SystemController } from "./controllers/SystemController";
+import { UpdateController } from "./controllers/UpdateController";
 import { BinaryResolver } from "./domain/services/BinaryResolver";
 import { FakeBackend } from "./domain/services/FakeBackend";
 import { HardwareProbe } from "./domain/services/HardwareProbe";
 import { ImageStore } from "./domain/services/ImageStore";
 import { ModelDownloader } from "./domain/services/ModelDownloader";
+import { SessionStore } from "./domain/services/SessionStore";
+import { SettingsStore } from "./domain/services/SettingsStore";
 import { StableDiffusionBackend } from "./domain/services/StableDiffusionBackend";
+import { UpdateService, type UpdaterAdapter } from "./domain/services/UpdateService";
+import {
+  resolveUpdateEnvironment,
+  resolveUpdateMode,
+} from "./domain/services/updateCapability";
 import { MODEL } from "./domain/services/modelManifest";
 import { DownloadModel } from "./domain/useCases/DownloadModel";
 import { GenerateImage } from "./domain/useCases/GenerateImage";
@@ -52,6 +62,20 @@ const channel = resolveChannel({
   packageChannel: readPackageChannel(),
 });
 const channelConfig = CHANNELS[channel];
+const RELEASE_URL = "https://github.com/gabrielSantosLima/picme/releases";
+
+async function createUpdaterAdapter(): Promise<UpdaterAdapter | undefined> {
+  try {
+    const { autoUpdater } = await import("electron-updater");
+    autoUpdater.logger = log;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+    return autoUpdater as unknown as UpdaterAdapter;
+  } catch (error) {
+    log.error("update:init", error);
+    return undefined;
+  }
+}
 
 app.setName(channelConfig.name);
 app.setPath("userData", join(app.getPath("appData"), channelConfig.userData));
@@ -151,9 +175,34 @@ if (!gotLock) {
     mainWindow.focus();
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     app.setAppUserModelId(channelConfig.appUserModelId);
     registerAppIpc();
+
+    const updateMode = resolveUpdateMode(
+      resolveUpdateEnvironment({
+        platform: process.platform,
+        isPackaged: app.isPackaged,
+        channel,
+        env: process.env,
+      }),
+    );
+    const updateService = new UpdateService({
+      mode: updateMode,
+      currentVersion: app.getVersion(),
+      releaseUrl: RELEASE_URL,
+      updater:
+        updateMode === "auto" ? await createUpdaterAdapter() : undefined,
+      onChange: (status) => {
+        log.info(
+          "update:status",
+          status.state,
+          status.availableVersion ?? "",
+        );
+        emit("update:status", status);
+      },
+    });
+    const updateController = new UpdateController(updateService);
 
     const userData = app.getPath("userData");
     const fake = process.env.PICME_FAKE_BACKEND === "1";
@@ -166,6 +215,8 @@ if (!gotLock) {
     const binaryResolver = new BinaryResolver();
     const hardwareProbe = new HardwareProbe();
     const images = new ImageStore(join(userData, "images"));
+    const sessions = new SessionStore(join(userData, "sessions"));
+    const settings = new SettingsStore(join(userData, "settings.json"));
     const modelDownloader = new ModelDownloader({
       path: modelPath,
       url: MODEL.url,
@@ -204,15 +255,30 @@ if (!gotLock) {
       generateImage,
       send: emit,
     });
+    const sessionController = new SessionController({
+      sessions,
+      images,
+    });
+    const settingsController = new SettingsController(settings);
 
     registerDomainIpc({
       system: systemController,
       model: modelController,
       generation: generationController,
+      sessions: sessionController,
+      settings: settingsController,
+      updates: updateController,
     });
     registerImageProtocol(images);
 
     mainWindow = createWindow();
+
+    if (updateMode === "auto") {
+      const timer = setTimeout(() => {
+        void updateService.check();
+      }, 8000);
+      timer.unref();
+    }
 
     app.on("before-quit", () => {
       if (mainWindow && !mainWindow.isDestroyed()) {

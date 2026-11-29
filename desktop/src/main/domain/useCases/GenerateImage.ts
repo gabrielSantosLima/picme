@@ -18,6 +18,7 @@ export class GenerateImage {
   ) {}
 
   async execute(
+    sessionId: string,
     params: GenerationParams,
     onProgress: (progress: BackendProgress) => void,
     signal: AbortSignal,
@@ -28,7 +29,6 @@ export class GenerateImage {
       signal,
     );
     const id = randomUUID();
-    const sessionId = "default";
     const filePath = await this.deps.images.save(
       sessionId,
       id,

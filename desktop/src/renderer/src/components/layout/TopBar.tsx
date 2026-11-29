@@ -6,10 +6,15 @@ import { ChannelBadge } from "./ChannelBadge";
 
 type Props = {
   appInfo: AppInfo | null;
+  title?: string;
   onOpenSettings: () => void;
 };
 
-export function TopBar({ appInfo, onOpenSettings }: Props) {
+export function TopBar({
+  appInfo,
+  title,
+  onOpenSettings,
+}: Props) {
   const { t } = useI18n();
 
   return (
@@ -21,7 +26,7 @@ export function TopBar({ appInfo, onOpenSettings }: Props) {
           className="h-8 w-8 rounded-lg bg-white object-contain p-0.5 md:hidden"
         />
         <div className="truncate text-[13px] font-medium text-zinc-300">
-          {t("topBar.workspace")}
+          {title ?? t("topBar.workspace")}
         </div>
         <span className="hidden rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] font-medium tracking-wide text-zinc-400 sm:inline">
           {t("topBar.status")}

@@ -34,13 +34,14 @@ describe("GenerateImage", () => {
     });
 
     const image = await useCase.execute(
+      "test-session",
       params,
       () => {},
       new AbortController().signal,
     );
 
     expect(image.url).toBe(
-      `picme://images/default/${image.id}.png`,
+      `picme://images/test-session/${image.id}.png`,
     );
     expect(image.seed).toBe(1234);
     const data = await readFile(image.filePath);

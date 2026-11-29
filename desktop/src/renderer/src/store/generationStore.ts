@@ -1,8 +1,8 @@
-import type { GenerationParams } from "@shared/types";
+import type { GenerationOptions } from "@shared/types";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type GenerationOptions = Omit<GenerationParams, "prompt">;
+export type { GenerationOptions } from "@shared/types";
 
 export const DEFAULT_GENERATION_OPTIONS: GenerationOptions = {
   negativePrompt: "",

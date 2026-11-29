@@ -5,6 +5,8 @@ import {
 } from "electron";
 import type {
   AppInfo,
+  AppPaths,
+  AppSettings,
   GenerationDone,
   GenerationError,
   GenerationParams,
@@ -12,7 +14,10 @@ import type {
   ImageSaveRequest,
   ModelProgress,
   PicmeApi,
+  Session,
+  SessionSummary,
   SystemStatus,
+  UpdateStatus,
 } from "../shared/types";
 
 function on<T>(
@@ -36,14 +41,41 @@ const api: PicmeApi = {
     ipcRenderer.invoke("model:download") as Promise<void>,
   cancelModelDownload: () =>
     ipcRenderer.invoke("model:cancel") as Promise<void>,
-  startGeneration: (params: GenerationParams, jobId: string) =>
+  startGeneration: (
+    params: GenerationParams,
+    jobId: string,
+    sessionId: string,
+  ) =>
     ipcRenderer.invoke(
       "generation:start",
       params,
       jobId,
+      sessionId,
     ) as Promise<{ jobId: string }>,
   cancelGeneration: () =>
     ipcRenderer.invoke("generation:cancel") as Promise<void>,
+  listSessions: () =>
+    ipcRenderer.invoke("session:list") as Promise<SessionSummary[]>,
+  createSession: () =>
+    ipcRenderer.invoke("session:create") as Promise<Session>,
+  loadSession: (id: string) =>
+    ipcRenderer.invoke("session:load", id) as Promise<Session | null>,
+  saveSession: (session: Session) =>
+    ipcRenderer.invoke("session:save", session) as Promise<void>,
+  deleteSession: (id: string) =>
+    ipcRenderer.invoke("session:delete", id) as Promise<void>,
+  getSettings: () =>
+    ipcRenderer.invoke("settings:get") as Promise<AppSettings>,
+  saveSettings: (patch: Partial<AppSettings>) =>
+    ipcRenderer.invoke("settings:save", patch) as Promise<AppSettings>,
+  getPaths: () =>
+    ipcRenderer.invoke("diagnostics:paths") as Promise<AppPaths>,
+  openLogsFolder: () =>
+    ipcRenderer.invoke("diagnostics:openLogs") as Promise<void>,
+  openDataFolder: () =>
+    ipcRenderer.invoke("diagnostics:openData") as Promise<void>,
+  copyDiagnostics: () =>
+    ipcRenderer.invoke("diagnostics:copy") as Promise<void>,
   saveImage: (request: ImageSaveRequest) =>
     ipcRenderer.invoke("image:save", request) as Promise<string | null>,
   revealImage: (request: ImageSaveRequest) =>
@@ -52,6 +84,14 @@ const api: PicmeApi = {
     ipcRenderer.invoke("clipboard:write", text) as Promise<void>,
   openExternal: (url) =>
     ipcRenderer.invoke("app:openExternal", url) as Promise<void>,
+  getUpdateStatus: () =>
+    ipcRenderer.invoke("update:status") as Promise<UpdateStatus>,
+  checkForUpdates: () =>
+    ipcRenderer.invoke("update:check") as Promise<UpdateStatus>,
+  downloadUpdate: () =>
+    ipcRenderer.invoke("update:download") as Promise<UpdateStatus>,
+  installUpdate: () =>
+    ipcRenderer.invoke("update:install") as Promise<void>,
   onModelProgress: (callback: (progress: ModelProgress) => void) =>
     on("model:progress", callback),
   onGenerationProgress: (
@@ -61,6 +101,8 @@ const api: PicmeApi = {
     on("generation:done", callback),
   onGenerationError: (callback: (error: GenerationError) => void) =>
     on("generation:error", callback),
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) =>
+    on("update:status", callback),
 };
 
 contextBridge.exposeInMainWorld("picme", api);

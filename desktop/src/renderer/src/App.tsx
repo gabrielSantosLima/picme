@@ -13,6 +13,7 @@ import { TopBar } from "./components/layout/TopBar";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { SetupScreen } from "./components/setup/SetupScreen";
 import { useI18n } from "./hooks/useI18n";
+import { useSettingsSync } from "./hooks/useSettingsSync";
 import { useSystemStatus } from "./hooks/useSystemStatus";
 import { translate } from "./i18n";
 import { useChatStore, type ChatMessage } from "./store/chatStore";
@@ -30,14 +31,35 @@ export default function App() {
   const messages = useChatStore((state) => state.messages);
   const draft = useChatStore((state) => state.draft);
   const setDraft = useChatStore((state) => state.setDraft);
-  const addUser = useChatStore((state) => state.addUser);
-  const addGeneration = useChatStore((state) => state.addGeneration);
+  const sessions = useChatStore((state) => state.sessions);
+  const activeSessionId = useChatStore(
+    (state) => state.activeSessionId,
+  );
+  const init = useChatStore((state) => state.init);
   const newChat = useChatStore((state) => state.newChat);
+  const selectSession = useChatStore(
+    (state) => state.selectSession,
+  );
+  const deleteSession = useChatStore(
+    (state) => state.deleteSession,
+  );
+  const addUser = useChatStore((state) => state.addUser);
+  const addGeneration = useChatStore(
+    (state) => state.addGeneration,
+  );
   const options = useGenerationStore((state) => state.options);
   const setOptions = useGenerationStore((state) => state.setOptions);
   const resetOptions = useGenerationStore((state) => state.reset);
   const settingsOpen = useUiStore((state) => state.settingsOpen);
-  const setSettingsOpen = useUiStore((state) => state.setSettingsOpen);
+  const setSettingsOpen = useUiStore(
+    (state) => state.setSettingsOpen,
+  );
+
+  useSettingsSync();
+
+  useEffect(() => {
+    void init();
+  }, [init]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,29 +97,23 @@ export default function App() {
     const offProgress = window.picme.onGenerationProgress((progress) => {
       useChatStore
         .getState()
-        .updateGeneration(progress.jobId, { progress });
+        .updateProgress(progress.jobId, progress);
     });
 
     const offDone = window.picme.onGenerationDone(({ jobId, image }) => {
-      useChatStore.getState().updateGeneration(jobId, {
-        kind: "generation",
-        image,
-        progress: undefined,
-        text: "",
-      });
+      useChatStore.getState().finishGeneration(jobId, image);
       setGenerating(false);
     });
 
     const offError = window.picme.onGenerationError((error) => {
       const locale = useUiStore.getState().locale;
-      useChatStore.getState().updateGeneration(error.jobId, {
-        kind: "error",
-        cancelled: error.cancelled,
-        text: error.cancelled
+      useChatStore.getState().failGeneration(
+        error.jobId,
+        error.cancelled
           ? translate(locale, "chat.cancelled")
           : error.message,
-        progress: undefined,
-      });
+        error.cancelled,
+      );
       setGenerating(false);
     });
 
@@ -110,27 +126,30 @@ export default function App() {
   }, [refresh, setStatus]);
 
   const runGeneration = async (params: GenerationParams) => {
-    if (generating) return;
+    if (generating || !activeSessionId) return;
     const jobId = crypto.randomUUID();
     addGeneration(jobId, t("chat.generating"), params);
     setGenerating(true);
 
     try {
-      await window.picme.startGeneration(params, jobId);
+      await window.picme.startGeneration(
+        params,
+        jobId,
+        activeSessionId,
+      );
     } catch (error) {
-      useChatStore.getState().updateGeneration(jobId, {
-        kind: "error",
-        cancelled: false,
-        text: error instanceof Error ? error.message : String(error),
-        progress: undefined,
-      });
+      useChatStore.getState().failGeneration(
+        jobId,
+        error instanceof Error ? error.message : String(error),
+        false,
+      );
       setGenerating(false);
     }
   };
 
   const handleSend = () => {
     const text = draft.trim();
-    if (!text || generating) return;
+    if (!text || generating || !activeSessionId) return;
     addUser(text);
     void runGeneration({ ...options, prompt: text });
   };
@@ -164,6 +183,11 @@ export default function App() {
   const handleRetry = (message: ChatMessage) => {
     if (!message.params || generating) return;
     void runGeneration(message.params);
+  };
+
+  const handleDeleteSession = (id: string) => {
+    if (!window.confirm(t("sidebar.deleteConfirm"))) return;
+    void deleteSession(id);
   };
 
   const handleDownloadModel = () => {
@@ -205,18 +229,26 @@ export default function App() {
   const ready = Boolean(
     status && (status.fake || status.model.state === "ready"),
   );
+  const activeSession = sessions.find(
+    (session) => session.id === activeSessionId,
+  );
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-ink text-zinc-100">
       <div className="app-glow pointer-events-none absolute inset-0" />
       <Sidebar
         appInfo={appInfo}
-        onNewChat={newChat}
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        onNewChat={() => void newChat()}
+        onSelectSession={(id) => void selectSession(id)}
+        onDeleteSession={handleDeleteSession}
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <main className="relative flex min-w-0 flex-1 flex-col">
         <TopBar
           appInfo={appInfo}
+          title={activeSession?.title}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {ready ? (

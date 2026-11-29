@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const SAFE_ID = /^[a-zA-Z0-9_-]+$/;
@@ -24,5 +24,13 @@ export class ImageStore {
 
   toUrl(sessionId: string, imageId: string): string {
     return `picme://images/${sessionId}/${imageId}.png`;
+  }
+
+  async removeSession(sessionId: string): Promise<void> {
+    if (!SAFE_ID.test(sessionId)) return;
+    await rm(join(this.root, sessionId), {
+      recursive: true,
+      force: true,
+    });
   }
 }

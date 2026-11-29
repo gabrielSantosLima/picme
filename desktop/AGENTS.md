@@ -45,6 +45,8 @@ npm run smoke:ui -- --fake --options
 npm run smoke:ui -- --error
 npm run smoke:ui -- --cancel
 npm run smoke:ui -- --generate --result
+npm run smoke:ui -- --fake --sessions
+npm run smoke:ui -- --fake --settings
 npm run icons
 npm run dist
 npm run dist:beta
@@ -66,10 +68,23 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
 - `npm run smoke:ui -- --fake` prints the rendered UI text through the Electron
   debugging protocol. `--options` checks the generation settings modal,
   `--error` and `--cancel` check error/cancel with retry, `--download` checks
-  the first-run download, `--generate --result` checks the result actions, and
-  `--packaged` tests `dist/win-unpacked/PicMe.exe`.
+  the first-run download, `--generate --result` checks the result actions,
+  `--sessions` checks creating and switching sessions, `--settings` checks the
+  diagnostics and updates panels, and `--packaged` tests
+  `dist/win-unpacked/PicMe.exe`.
 - Services: `StableDiffusionBackend` (sd-server process and HTTP client),
-  `ModelDownloader`, `HardwareProbe`, `ImageStore` and `SdServerClient`.
+  `ModelDownloader`, `HardwareProbe`, `ImageStore`, `SessionStore`,
+  `SettingsStore`, `UpdateService` and `SdServerClient`.
+
+## Persistence
+
+- Sessions live in `userData/sessions/<id>.json` and are written atomically.
+- Images live in `userData/images/<sessionId>/<imageId>.png`. Deleting a
+  session removes its image folder.
+- Settings live in `userData/settings.json` (locale, generation defaults and
+  last session id).
+- The Settings dialog opens the logs and data folders and copies a diagnostics
+  summary.
 
 ## Channels
 
@@ -82,11 +97,20 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
 `PICME_CHANNEL` overrides the channel. Unpackaged builds default to
 development; packaged builds read `package.json.channel`.
 
+## Updates
+
+- `electron-updater` runs only in packaged production builds on Windows NSIS
+  and Linux AppImage.
+- Beta, portable and `.deb` builds show a link to the release page; development
+  builds show the section as disabled.
+- `autoDownload` is off: the user confirms the download and the restart.
+- Update state flows through `update:status` events and the `update:*` IPC.
+
 ## Milestones
 
-See `PLAN.md`. M0 is the scaffold, M1 the local inference core and M2 the chat
-UX. The pixel-art pipeline is M5; do not add M5 pipeline code before its
-milestone.
+See `PLAN.md`. M0 is the scaffold, M1 the local inference core, M2 the chat UX,
+M3 persistence and M4 packaging and updates. The pixel-art pipeline is M5; do
+not add M5 pipeline code before its milestone.
 
 ## Releases
 

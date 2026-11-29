@@ -1,20 +1,46 @@
-import type { AppInfo } from "@shared/types";
-import { FiMessageSquare, FiPlus, FiSettings } from "react-icons/fi";
+import type { AppInfo, SessionSummary } from "@shared/types";
+import {
+  FiMessageSquare,
+  FiPlus,
+  FiSettings,
+  FiTrash2,
+} from "react-icons/fi";
 import logo from "../../assets/logo.png";
 import { useI18n } from "../../hooks/useI18n";
 import { ChannelBadge } from "./ChannelBadge";
 
 type Props = {
   appInfo: AppInfo | null;
+  sessions: SessionSummary[];
+  activeSessionId: string | null;
   onNewChat: () => void;
+  onSelectSession: (id: string) => void;
+  onDeleteSession: (id: string) => void;
   onOpenSettings: () => void;
 };
 
-export function Sidebar({ appInfo, onNewChat, onOpenSettings }: Props) {
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+function formatDate(value: number): string {
+  return value ? dateFormatter.format(new Date(value)) : "";
+}
+
+export function Sidebar({
+  appInfo,
+  sessions,
+  activeSessionId,
+  onNewChat,
+  onSelectSession,
+  onDeleteSession,
+  onOpenSettings,
+}: Props) {
   const { t } = useI18n();
 
   return (
-    <aside className="relative hidden w-[268px] shrink-0 flex-col border-r border-white/5 bg-white/[0.02] md:flex">
+    <aside className="relative hidden w-[276px] shrink-0 flex-col border-r border-white/5 bg-white/[0.02] md:flex">
       <div className="flex items-center gap-3 px-5 pb-5 pt-6">
         <img
           src={logo}
@@ -46,10 +72,64 @@ export function Sidebar({ appInfo, onNewChat, onOpenSettings }: Props) {
         <div className="px-2 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-600">
           {t("sidebar.sessions")}
         </div>
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-[12px] leading-relaxed text-zinc-500">
-          <FiMessageSquare className="h-4 w-4 shrink-0" />
-          <span>{t("sidebar.noSessions")}</span>
-        </div>
+
+        {sessions.length === 0 ? (
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-[12px] leading-relaxed text-zinc-500">
+            <FiMessageSquare className="h-4 w-4 shrink-0" />
+            <span>{t("sidebar.noSessions")}</span>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-1">
+            {sessions.map((session) => {
+              const active = session.id === activeSessionId;
+              return (
+                <div
+                  key={session.id}
+                  className={`group flex items-center gap-1 rounded-xl border transition ${
+                    active
+                      ? "border-violet-400/30 bg-violet-400/10"
+                      : "border-transparent hover:bg-white/[0.04]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectSession(session.id)}
+                    className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+                  >
+                    {session.thumbnailUrl ? (
+                      <img
+                        src={session.thumbnailUrl}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-md border border-white/10 bg-black/20 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-zinc-500">
+                        <FiMessageSquare className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-[12px] text-zinc-200">
+                        {session.title}
+                      </div>
+                      <div className="text-[10px] text-zinc-600">
+                        {formatDate(session.updatedAt)}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteSession(session.id)}
+                    title={t("sidebar.delete")}
+                    aria-label={t("sidebar.delete")}
+                    className="mr-1 rounded-md p-1 text-zinc-600 opacity-0 transition hover:bg-white/5 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
+                  >
+                    <FiTrash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-white/5 px-4 py-4">

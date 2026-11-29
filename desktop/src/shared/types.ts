@@ -61,6 +61,8 @@ export type GenerationParams = {
   sampler: string;
 };
 
+export type GenerationOptions = Omit<GenerationParams, "prompt">;
+
 export type GenerationProgress = {
   jobId: string;
   stage: string;
@@ -81,6 +83,48 @@ export type GeneratedImage = {
   params: GenerationParams;
   elapsedMs: number;
   createdAt: number;
+};
+
+export type SessionMessage = {
+  id: string;
+  role: "user" | "assistant";
+  kind: "text" | "generation" | "error";
+  text: string;
+  jobId?: string;
+  image?: GeneratedImage;
+  params?: GenerationParams;
+  cancelled?: boolean;
+};
+
+export type Session = {
+  id: string;
+  title: string;
+  messages: SessionMessage[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type SessionSummary = {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messageCount: number;
+  thumbnailUrl?: string;
+};
+
+export type AppSettings = {
+  locale: "en" | "pt" | null;
+  generation: GenerationOptions;
+  lastSessionId: string | null;
+};
+
+export type AppPaths = {
+  userData: string;
+  logs: string;
+  models: string;
+  images: string;
+  sessions: string;
+  settings: string;
 };
 
 export type GenerationError = {
@@ -108,6 +152,28 @@ export type ImageSaveRequest = {
   imageId: string;
 };
 
+export type UpdateMode = "auto" | "manual" | "disabled";
+
+export type UpdateState =
+  | "disabled"
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "downloaded"
+  | "up-to-date"
+  | "error";
+
+export type UpdateStatus = {
+  mode: UpdateMode;
+  state: UpdateState;
+  currentVersion: string;
+  availableVersion?: string;
+  percent?: number;
+  error?: string;
+  releaseUrl: string;
+};
+
 export type PicmeApi = {
   getAppInfo: () => Promise<AppInfo>;
   getSystemStatus: () => Promise<SystemStatus>;
@@ -116,12 +182,30 @@ export type PicmeApi = {
   startGeneration: (
     params: GenerationParams,
     jobId: string,
+    sessionId: string,
   ) => Promise<{ jobId: string }>;
   cancelGeneration: () => Promise<void>;
+  listSessions: () => Promise<SessionSummary[]>;
+  createSession: () => Promise<Session>;
+  loadSession: (id: string) => Promise<Session | null>;
+  saveSession: (session: Session) => Promise<void>;
+  deleteSession: (id: string) => Promise<void>;
+  getSettings: () => Promise<AppSettings>;
+  saveSettings: (
+    patch: Partial<AppSettings>,
+  ) => Promise<AppSettings>;
+  getPaths: () => Promise<AppPaths>;
+  openLogsFolder: () => Promise<void>;
+  openDataFolder: () => Promise<void>;
+  copyDiagnostics: () => Promise<void>;
   saveImage: (request: ImageSaveRequest) => Promise<string | null>;
   revealImage: (request: ImageSaveRequest) => Promise<void>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  getUpdateStatus: () => Promise<UpdateStatus>;
+  checkForUpdates: () => Promise<UpdateStatus>;
+  downloadUpdate: () => Promise<UpdateStatus>;
+  installUpdate: () => Promise<void>;
   onModelProgress: (callback: (progress: ModelProgress) => void) => () => void;
   onGenerationProgress: (
     callback: (progress: GenerationProgress) => void,
@@ -130,4 +214,5 @@ export type PicmeApi = {
   onGenerationError: (
     callback: (error: GenerationError) => void,
   ) => () => void;
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
 };
