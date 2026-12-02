@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 export type PixelPackItem = {
-  id: "motion" | "clipVision" | "ipAdapter" | "control";
+  id: "lora" | "motion" | "clipVision" | "ipAdapter" | "control";
   fileName: string;
   url: string;
   size: number;
@@ -9,6 +9,14 @@ export type PixelPackItem = {
 };
 
 export const PIXEL_PACK_ITEMS: PixelPackItem[] = [
+  {
+    id: "lora",
+    fileName: "pixel_f2_sd15.safetensors",
+    url: "https://huggingface.co/zenafey/pixel_f2/resolve/main/pixel_f2.safetensors",
+    size: 151129209,
+    sha256:
+      "dc9de8c8bae899466df0340a29ff79cf86765a8be77975ee57eb438bbcfea433",
+  },
   {
     id: "motion",
     fileName: "mm_sd15_v3.safetensors",
@@ -57,6 +65,7 @@ export function pixelPackPaths(root: string): Record<
   string
 > {
   return {
+    lora: join(root, "pixel_f2_sd15.safetensors"),
     motion: join(root, "mm_sd15_v3.safetensors"),
     clipVision: join(root, "clip_vision_h.safetensors"),
     ipAdapter: join(root, "ip-adapter_sd15.safetensors"),

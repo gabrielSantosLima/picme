@@ -8,6 +8,7 @@ import {
 describe("pixel pack manifest", () => {
   it("pins every asset with a URL, size and checksum", () => {
     expect(PIXEL_PACK_ITEMS.map((item) => item.id)).toEqual([
+      "lora",
       "motion",
       "clipVision",
       "ipAdapter",
@@ -26,6 +27,9 @@ describe("pixel pack manifest", () => {
 
   it("resolves paths inside the pack root", () => {
     const paths = pixelPackPaths("C:/models/pixel");
+    expect(paths.lora.endsWith("pixel_f2_sd15.safetensors")).toBe(
+      true,
+    );
     expect(paths.motion).toContain("pixel");
     expect(paths.motion.endsWith("mm_sd15_v3.safetensors")).toBe(true);
     expect(paths.poses).toContain("poses");

@@ -203,7 +203,7 @@ export const RECIPES: Record<AssetType, PixelArtRecipe> = {
       palette: { size: 32, mode: "adaptive" },
       background: "keep",
       outline: false,
-      dither: "ordered",
+      dither: "none",
     },
     export: { formats: ["png"] },
   },

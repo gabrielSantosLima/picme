@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addOutline,
   applyPalette,
+  applyPaletteOrdered,
   bounds,
   composeSheet,
   composeTileset,
@@ -15,8 +16,10 @@ import {
   makeSeamless,
   measureFrame,
   postProcess,
+  postProcessAll,
   removeBackground,
   removeChroma,
+  removeIsolatedPixels,
   seamScore,
   setPixel,
   tilesetMetadata,
@@ -284,6 +287,21 @@ describe("compose", () => {  it("lays frames side by side or in a grid", () => {
   });
 });
 
+describe("removeIsolatedPixels", () => {
+  it("clears lone pixels and keeps clusters", () => {
+    const source = image(5, 5, (x, y) =>
+      x === 0 && y === 0
+        ? RED
+        : x >= 2 && x <= 3 && y >= 2 && y <= 3
+          ? BLUE
+          : CLEAR,
+    );
+    const out = removeIsolatedPixels(source);
+    expect(getPixel(out, 0, 0)[3]).toBe(0);
+    expect(getPixel(out, 2, 2)[3]).toBe(255);
+  });
+});
+
 describe("postProcess", () => {
   it("downscales to the recipe grid", () => {
     const source = image(256, 256, (x, y) =>
@@ -293,5 +311,48 @@ describe("postProcess", () => {
     expect(out.width).toBe(64);
     expect(out.height).toBe(64);
     expect(countColors(out)).toBeLessThanOrEqual(16);
+  });
+
+  it("shares one palette across every frame", () => {
+    const red = image(8, 8, (x) => [x * 16, 0, 0, 255] as const);
+    const blue = image(8, 8, (x) => [0, 0, x * 16, 255] as const);
+    const recipe = {
+      ...RECIPES.character,
+      postprocess: {
+        ...RECIPES.character.postprocess,
+        outline: false,
+        palette: { size: 4, mode: "shared" as const },
+        grid: { width: 8, height: 8 },
+      },
+    };
+
+    const frames = postProcessAll([red, blue], recipe);
+    const colors = new Set<number>();
+    for (const frame of frames) {
+      for (let i = 0; i < frame.data.length; i += 4) {
+        if (frame.data[i + 3] === 0) continue;
+        colors.add(
+          (frame.data[i] << 16) |
+            (frame.data[i + 1] << 8) |
+            frame.data[i + 2],
+        );
+      }
+    }
+    expect(colors.size).toBeLessThanOrEqual(4);
+  });
+
+  it("dithers when mapping to a small palette", () => {
+    const source = image(8, 8, () => [128, 128, 128, 255] as const);
+    const out = applyPaletteOrdered(source, [
+      [0, 0, 0],
+      [255, 255, 255],
+    ]);
+    const colors = new Set<number>();
+    for (let i = 0; i < out.data.length; i += 4) {
+      colors.add(
+        (out.data[i] << 16) | (out.data[i + 1] << 8) | out.data[i + 2],
+      );
+    }
+    expect(colors.size).toBe(2);
   });
 });

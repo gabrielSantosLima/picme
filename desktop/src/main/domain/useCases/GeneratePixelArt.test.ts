@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +56,7 @@ function params(
 }
 
 function setup(frameCount = 2) {
+  writeFileSync(join(dir, "control.safetensors"), "stub");
   const images = new ImageStore(join(dir, "images"));
   const backend = {
     generate: vi.fn(
@@ -82,9 +84,10 @@ function setup(frameCount = 2) {
     models: {
       weights: "C:/models/base.gguf",
       motion: "C:/models/mm_sd15_v3.safetensors",
+      lora: "C:/models/pixel-art.safetensors",
       clipVision: "C:/models/clip.safetensors",
       ipAdapter: "C:/models/ip.safetensors",
-      control: "C:/models/control.safetensors",
+      control: join(dir, "control.safetensors"),
       posesDir: join(dir, "missing-poses"),
     },
     outputRoot: join(dir, "out"),
@@ -103,14 +106,28 @@ describe("GeneratePixelArt", () => {
       new AbortController().signal,
     );
 
-    expect(backend.generate).toHaveBeenCalledOnce();
-    expect(runDgl).toHaveBeenCalledOnce();
-    expect(result.mode).toBe("identity");
+    expect(backend.generate).not.toHaveBeenCalled();
+    expect(runDgl).toHaveBeenCalledTimes(2);
+    expect(result.mode).toBe("full");
     expect(result.images).toHaveLength(8);
 
-    const script = runDgl.mock.calls[0][0] as string;
+    const referenceScript = runDgl.mock.calls[0][0] as string;
+    expect(referenceScript).toContain("apply_lora");
+    expect(referenceScript).toContain("reference/frame-00.png");
+
+    const script = runDgl.mock.calls[1][0] as string;
     expect(script).toContain("ip_adapter::apply");
+    expect(script).toContain("controlnet::load");
+    expect(script).toContain("apply_lora");
     expect(script).toContain("reference.png");
+
+    const jobDirs = readdirSync(join(dir, "out"));
+    const poseFile = jobDirs
+      .map((folder) =>
+        join(dir, "out", folder, "poses", "pose-00.png"),
+      )
+      .find(existsSync);
+    expect(poseFile).toBeTruthy();
     expect(result.images[0].width).toBe(64);
     expect(result.images[0].height).toBe(64);
     expect(result.images[0].elapsedMs).toBe(500);

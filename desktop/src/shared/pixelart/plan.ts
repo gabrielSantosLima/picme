@@ -35,6 +35,7 @@ export type PixelAssetPlan = {
   mode: DglMode;
   script: string | null;
   prompt: string;
+  dglPrompt: string;
   negativePrompt: string;
   seed: number;
   width: number;
@@ -42,6 +43,30 @@ export type PixelAssetPlan = {
   frames: number;
   fps: number;
 };
+
+export const PIXEL_STYLE_TRIGGER = "pixel";
+
+const STYLE_NEGATIVE =
+  "photo, 3d render, blurry, antialiasing, smooth gradient, watermark, text";
+const SUBJECT_NEGATIVE =
+  "scenery, landscape, floor, shadow, border, frame";
+const SEAMLESS_NEGATIVE = "visible seams, border, frame, vignette";
+
+function joinUnique(parts: string[]): string {
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const part of parts) {
+    for (const token of part.split(",")) {
+      const value = token.trim();
+      if (!value) continue;
+      const key = value.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tokens.push(value);
+    }
+  }
+  return tokens.join(", ");
+}
 
 export function planPixelAsset(
   request: PixelAssetRequest,
@@ -67,10 +92,13 @@ export function planPixelAsset(
     recipe,
     request.negativePrompt ?? "",
   );
+  const dglPrompt = request.models.lora
+    ? `${prompt}, ${PIXEL_STYLE_TRIGGER}`
+    : prompt;
 
   const { mode, script } = buildDglScript({
     recipe,
-    prompt,
+    prompt: dglPrompt,
     negativePrompt,
     seed,
     models: request.models,
@@ -84,6 +112,7 @@ export function planPixelAsset(
     mode,
     script,
     prompt,
+    dglPrompt,
     negativePrompt,
     seed,
     width: recipe.generation.width,
@@ -104,32 +133,44 @@ export function buildPrompt(
   prompt: string,
 ): string {
   const parts = [prompt.trim()];
-  if (!/pixel art/i.test(parts[0])) parts.push("pixel art");
+  if (!/pixel[\s-]?art/i.test(parts[0])) parts.push("pixel art");
 
   if (recipe.assetType === "character") {
-    parts.push("full body", "centered");
+    parts.push("game sprite", "full body", "centered");
   }
   if (recipe.assetType === "creature") {
-    parts.push("full body", "centered");
+    parts.push("game sprite", "full body", "centered");
+  }
+  if (recipe.assetType === "item") {
+    parts.push("game item", "single object", "centered", "full object visible");
+  }
+  if (recipe.assetType === "effect") {
+    parts.push("game effect sprite", "centered");
+  }
+  if (recipe.assetType === "ui") {
+    parts.push("game ui icon", "centered");
   }
 
   if (recipe.postprocess.background === "transparent") {
-    parts.push("solid magenta background");
+    parts.push("isolated on a plain solid magenta background", "no scenery");
   }
   if (recipe.postprocess.background === "seamless") {
-    parts.push("seamless tile");
+    parts.push("seamless tile", "tileable");
   }
 
-  return parts.filter(Boolean).join(", ");
+  return joinUnique(parts);
 }
 
 export function buildNegativePrompt(
   recipe: PixelArtRecipe,
   negative: string,
 ): string {
-  const parts = [negative.trim()];
+  const parts = [negative.trim(), STYLE_NEGATIVE];
   if (recipe.postprocess.background === "transparent") {
-    parts.push("background, scenery, gradient, floor, shadow");
+    parts.push(SUBJECT_NEGATIVE);
   }
-  return parts.filter(Boolean).join(", ");
+  if (recipe.postprocess.background === "seamless") {
+    parts.push(SEAMLESS_NEGATIVE);
+  }
+  return joinUnique(parts);
 }

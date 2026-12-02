@@ -334,16 +334,30 @@ export function extractPalette(
   maxColors: number,
   alphaThreshold = 128,
 ): Rgb[] {
-  const pixels: number[][] = [];
-  const step = Math.max(1, Math.floor((image.width * image.height) / 20000));
+  return extractPaletteMany([image], maxColors, alphaThreshold);
+}
 
-  for (let i = 0; i < image.data.length; i += 4 * step) {
-    if (image.data[i + 3] < alphaThreshold) continue;
-    pixels.push([
-      image.data[i],
-      image.data[i + 1],
-      image.data[i + 2],
-    ]);
+export function extractPaletteMany(
+  images: RgbaImage[],
+  maxColors: number,
+  alphaThreshold = 128,
+): Rgb[] {
+  const pixels: number[][] = [];
+  const total = images.reduce(
+    (sum, image) => sum + image.width * image.height,
+    0,
+  );
+  const step = Math.max(1, Math.floor(total / 20000));
+
+  for (const image of images) {
+    for (let i = 0; i < image.data.length; i += 4 * step) {
+      if (image.data[i + 3] < alphaThreshold) continue;
+      pixels.push([
+        image.data[i],
+        image.data[i + 1],
+        image.data[i + 2],
+      ]);
+    }
   }
 
   if (pixels.length === 0) return [];
@@ -452,6 +466,47 @@ export function applyPalette(image: RgbaImage, palette: Rgb[]): RgbaImage {
   return out;
 }
 
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+] as const;
+
+export function applyPaletteOrdered(
+  image: RgbaImage,
+  palette: Rgb[],
+  strength = 24,
+): RgbaImage {
+  const out = cloneImage(image);
+  if (palette.length === 0) return out;
+
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const at = offset(out, x, y);
+      if (out.data[at + 3] === 0) continue;
+      const bias =
+        (BAYER_4X4[y % 4][x % 4] / 16 - 0.5) * strength;
+      const color = nearestColor(
+        [
+          clampByte(out.data[at] + bias),
+          clampByte(out.data[at + 1] + bias),
+          clampByte(out.data[at + 2] + bias),
+        ],
+        palette,
+      );
+      out.data[at] = color[0];
+      out.data[at + 1] = color[1];
+      out.data[at + 2] = color[2];
+    }
+  }
+  return out;
+}
+
+function clampByte(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
 function colorDistance(a: readonly number[], b: readonly number[]): number {
   return Math.max(
     Math.abs(a[0] - b[0]),
@@ -535,6 +590,34 @@ export function removeBackground(
     if (y < out.height - 1) push(x, y + 1, key);
   }
 
+  return out;
+}
+
+export function removeIsolatedPixels(image: RgbaImage): RgbaImage {
+  const out = cloneImage(image);
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const at = offset(image, x, y);
+      if (image.data[at + 3] === 0) continue;
+      let neighbours = 0;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height) {
+            continue;
+          }
+          if (image.data[offset(image, nx, ny) + 3] > 0) {
+            neighbours += 1;
+          }
+        }
+      }
+      if (neighbours === 0) {
+        out.data[at + 3] = 0;
+      }
+    }
+  }
   return out;
 }
 
@@ -799,6 +882,22 @@ export function postProcess(
   image: RgbaImage,
   recipe: PixelArtRecipe,
 ): RgbaImage {
+  return postProcessAll([image], recipe)[0];
+}
+
+export function postProcessAll(
+  images: RgbaImage[],
+  recipe: PixelArtRecipe,
+): RgbaImage[] {
+  const prepared = images.map((image) => prepareImage(image, recipe));
+  const palette = resolvePalette(prepared, recipe);
+  return prepared.map((image) => finishImage(image, recipe, palette));
+}
+
+function prepareImage(
+  image: RgbaImage,
+  recipe: PixelArtRecipe,
+): RgbaImage {
   const { postprocess } = recipe;
   let result = downscale(
     image,
@@ -810,27 +909,41 @@ export function postProcess(
   if (postprocess.background === "transparent") {
     result = removeChroma(result, [255, 0, 255], 90);
     result = removeBackground(result);
+    result = removeIsolatedPixels(result);
   }
 
   if (postprocess.background === "seamless") {
     result = makeSeamless(result, 2);
   }
 
+  return result;
+}
+
+function resolvePalette(
+  images: RgbaImage[],
+  recipe: PixelArtRecipe,
+): Rgb[] {
   const paletteSize = Math.max(
     1,
-    postprocess.palette.size - (postprocess.outline ? 1 : 0),
+    recipe.postprocess.palette.size - (recipe.postprocess.outline ? 1 : 0),
   );
-  if (postprocess.palette.mode === "fixed") {
-    result = applyPalette(
-      result,
-      TRANSPARENT_PALETTE.slice(0, paletteSize),
-    );
-  } else {
-    const palette = extractPalette(result, paletteSize);
-    result = applyPalette(result, palette);
+  if (recipe.postprocess.palette.mode === "fixed") {
+    return TRANSPARENT_PALETTE.slice(0, paletteSize);
   }
+  return extractPaletteMany(images, paletteSize);
+}
 
-  if (postprocess.outline) {
+function finishImage(
+  image: RgbaImage,
+  recipe: PixelArtRecipe,
+  palette: Rgb[],
+): RgbaImage {
+  let result =
+    recipe.postprocess.dither === "ordered"
+      ? applyPaletteOrdered(image, palette)
+      : applyPalette(image, palette);
+
+  if (recipe.postprocess.outline) {
     result = addOutline(result);
   }
 

@@ -4,6 +4,7 @@ import { planPixelAsset } from "./plan";
 const models = {
   weights: "C:/models/sd15.gguf",
   motion: "C:/models/mm_sd15_v3.safetensors",
+  lora: "C:/models/pixel-art.safetensors",
   clipVision: "C:/models/clip_vision_h.safetensors",
   ipAdapter: "C:/models/ip-adapter_sd15.safetensors",
   control: "C:/models/control_openpose.safetensors",
@@ -30,10 +31,14 @@ describe("planPixelAsset", () => {
     expect(plan.script).toContain("animatediff::apply");
     expect(plan.prompt).toContain("a knight walking");
     expect(plan.prompt).toContain("pixel art");
-    expect(plan.prompt).toContain("magenta background");
+    expect(plan.prompt).toContain("plain solid magenta background");
+    expect(plan.prompt).toContain("no scenery");
     expect(plan.negativePrompt).toBe(
-      "blurry, background, scenery, gradient, floor, shadow",
+      "blurry, photo, 3d render, antialiasing, smooth gradient, watermark, text, scenery, landscape, floor, shadow, border, frame",
     );
+    expect(plan.negativePrompt).not.toMatch(/(^|, )background(,|$)/);
+    expect(plan.dglPrompt.endsWith(", pixel")).toBe(true);
+    expect(plan.script).toContain("apply_lora");
     expect(plan.seed).toBe(42);
     expect(plan.frames).toBe(8);
     expect(plan.fps).toBe(8);
@@ -112,10 +117,12 @@ describe("planPixelAsset", () => {
       width: 16,
       height: 16,
     });
-    expect(ui.prompt).toContain("magenta background");
+    expect(ui.prompt).toContain("plain solid magenta background");
+    expect(ui.prompt).not.toMatch(/, pixel$/);
   });
 
-  it("keeps a negative seed", () => {    const plan = planPixelAsset({
+  it("keeps a negative seed", () => {
+    const plan = planPixelAsset({
       type: "scene",
       prompt: "forest",
       seed: -1,
@@ -123,5 +130,39 @@ describe("planPixelAsset", () => {
       outputDir: "C:/out/job",
     });
     expect(plan.seed).toBe(-1);
+  });
+
+  it("adds the lora trigger only to the dgl prompt", () => {
+    const withLora = planPixelAsset({
+      type: "effect",
+      prompt: "an explosion",
+      seed: 1,
+      models,
+      outputDir: "C:/out/job",
+    });
+    expect(withLora.dglPrompt.endsWith(", pixel")).toBe(true);
+    expect(withLora.prompt).not.toMatch(/, pixel$/);
+
+    const withoutLora = planPixelAsset({
+      type: "effect",
+      prompt: "an explosion",
+      seed: 1,
+      models: { ...models, lora: undefined },
+      outputDir: "C:/out/job",
+    });
+    expect(withoutLora.dglPrompt).not.toMatch(/, pixel$/);
+  });
+
+  it("frames items as a single centered object", () => {
+    const plan = planPixelAsset({
+      type: "item",
+      prompt: "a sword",
+      seed: 1,
+      models: { weights: models.weights },
+      outputDir: "C:/out/job",
+    });
+    expect(plan.prompt).toContain("single object");
+    expect(plan.prompt).toContain("full object visible");
+    expect(plan.prompt).toContain("centered");
   });
 });

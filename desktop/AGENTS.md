@@ -107,23 +107,35 @@ development; packaged builds read `package.json.channel`.
 - Recipes: `src/shared/pixelart/recipes.ts` defines the seven asset types
   (character, creature, item, effect, scene, tile, ui) as plain data.
 - Planning: `src/shared/pixelart/plan.ts` resolves overrides and the DGL
-  fallback mode (full, controlled, identity, fast, seamless, img_gen).
+  fallback mode (full, controlled, identity, fast, seamless, img_gen). It builds
+  the per-type positive and negative prompts: no duplicated `background` term,
+  a magenta background clause only for transparent recipes, framing hints for
+  item/UI/character/creature, and the `pixel` LoRA trigger only for DGL.
 - DGL: `src/shared/pixelart/dgl.ts` generates the per-type program. Generated
   programs are compiled by the real `sd-cli --check` in a conditional test.
+- Poses: `src/shared/pixelart/poses.ts` renders the 8-frame OpenPose walk hint
+  deterministically; `PoseHints` writes it per job. `GeneratePixelArt` uses it
+  when the recipe asks for openpose and the ControlNet file exists, so the
+  character recipe reaches `full` (reference + pose + motion).
 - Post-processing: `src/shared/pixelart/postprocess.ts` contains pure
-  functions for downscaling, palette extraction, background keying, outlines,
-  metrics, sheet composition and recipe-driven post-processing.
+  functions for downscaling, palette extraction, ordered dithering, background
+  keying, outlines, metrics, sheet composition and recipe-driven
+  post-processing. `postProcessAll` extracts one palette for every frame of a
+  generation and applies ordered dithering when the recipe asks for it.
 - Execution: `DglRunner` submits to `/sdcpp/v1/dgl/jobs`, polls, cancels and
   reads the saved frames. `sd-server` runs with `--model-dir` so DGL can read
   the model pack.
-- Pipeline: `GeneratePixelArt` generates a reference still when the recipe
-  uses IP-Adapter, plans the DGL program, runs it, post-processes every frame
-  with `pngjs` and saves the frames through `ImageStore`. Still types go
-  through `img_gen`.
-- Model pack: `pixelPackManifest.ts` pins the motion module, CLIP Vision,
-  IP-Adapter and OpenPose ControlNet (URL, size, SHA-256);
-  `PixelPackDownloader` reuses `ModelDownloader`. The composer downloads it on
-  demand.
+- Pipeline: `GeneratePixelArt` generates a reference still with the DGL
+  `buildStillScript` (LoRA included, same prompt and seed) when the recipe uses
+  IP-Adapter, plans the DGL program, runs it, post-processes every frame with
+  `pngjs` and saves the frames through `ImageStore`. Still types (item, scene,
+  ui) keep using `img_gen`; animated and tile types use DGL.
+- Model pack: `pixelPackManifest.ts` pins the pixel-art LoRA (Pixel F2 /
+  `zenafey/pixel_f2`, MIT, trigger `pixel`, weight 0.5), the motion module,
+  CLIP Vision, IP-Adapter and
+  OpenPose ControlNet (URL, size, SHA-256); `PixelPackDownloader` reuses
+  `ModelDownloader`. The composer downloads it on demand. The LoRA only applies
+  to DGL runs (animated and tile recipes); still types keep using `img_gen`.
 - Renderer: the composer asset picker selects the type (with an Auto heuristic)
   and shows a read-only recipe summary. Pixel results are persisted as `images`
   on the session message and shown as a frame strip.
@@ -133,11 +145,13 @@ development; packaged builds read `package.json.channel`.
 - Validation: `validateFrames` applies per-type thresholds and returns warning
   keys; `validatePngs` runs it on encoded frames in the main process. Warnings
   and the fallback mode are stored on the session message and shown on the
-  result card.
+  result card. Transparent recipes also remove fully isolated pixels after
+  background keying, and the scene keeps ordered dithering off.
 - Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
   opposing edges and save a 3x3 tileset atlas as the second image.
 - Effects use the fast DGL mode, creatures default to identity (no pose), and
-  UI icons are 16x16 stills with the fixed 8-color palette.
+  UI icons are 16x16 stills with the fixed 8-color palette. Characters use the
+  procedural walk poses when the ControlNet model is installed.
 - Both modules are unit-tested and safe to import from the renderer.
 - The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
   Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See

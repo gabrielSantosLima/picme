@@ -79,7 +79,9 @@ describe("buildDglScript", () => {
 
     expect(source).toContain("animatediff::load(motion");
     expect(source).toContain("animatediff::apply(base_unet, motion_module)");
-    expect(source).toContain("apply_lora(original_unet, lora_adapter)");
+    expect(source).toContain(
+      "apply_lora(original_unet, lora_adapter, weight = 0.5)",
+    );
     expect(source).toContain("ip_adapter::load(ip_adapter");
     expect(source).toContain("controlnet::load(control");
     expect(source).toContain("tensor::concat(hint_frames, axis = 3)");

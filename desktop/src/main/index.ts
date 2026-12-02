@@ -282,6 +282,7 @@ if (!gotLock) {
       models: {
         weights: modelPath,
         motion: packPaths.motion,
+        lora: packPaths.lora,
         clipVision: packPaths.clipVision,
         ipAdapter: packPaths.ipAdapter,
         control: packPaths.control,
