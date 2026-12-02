@@ -99,6 +99,12 @@ export function GenerationImageCard({
         src={image.url}
         alt=""
         className="block max-h-[520px] w-full object-contain"
+        style={{
+          imageRendering: "pixelated",
+          backgroundImage:
+            "repeating-conic-gradient(#202030 0% 25%, #17171f 0% 50%)",
+          backgroundSize: "16px 16px",
+        }}
       />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 px-3 py-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-zinc-500">

@@ -1,4 +1,3 @@
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +7,6 @@ import type {
   GenerationParams,
   PixelGenerationParams,
 } from "../../../shared/types";
-import { RECIPES } from "../../../shared/pixelart/recipes";
 import { ImageStore } from "../services/ImageStore";
 import type { BackendProgress } from "../services/ImageBackend";
 import { GeneratePixelArt } from "./GeneratePixelArt";
@@ -44,8 +42,8 @@ function params(
   return {
     prompt: "a knight",
     negativePrompt: "",
-    width: 512,
-    height: 512,
+    width: 1024,
+    height: 1024,
     steps: 20,
     cfgScale: 7,
     seed: 42,
@@ -55,8 +53,7 @@ function params(
   };
 }
 
-function setup(frameCount = 2) {
-  writeFileSync(join(dir, "control.safetensors"), "stub");
+function setup(frameCount = 1) {
   const images = new ImageStore(join(dir, "images"));
   const backend = {
     generate: vi.fn(
@@ -85,9 +82,11 @@ function setup(frameCount = 2) {
       weights: "C:/models/base.gguf",
       motion: "C:/models/mm_sd15_v3.safetensors",
       lora: "C:/models/pixel-art.safetensors",
+      sdxl: "C:/models/sdxl-spriteShaper.safetensors",
+      xlLora: "C:/models/pixel-art-xl.safetensors",
       clipVision: "C:/models/clip.safetensors",
       ipAdapter: "C:/models/ip.safetensors",
-      control: join(dir, "control.safetensors"),
+      control: "C:/models/control.safetensors",
       posesDir: join(dir, "missing-poses"),
     },
     outputRoot: join(dir, "out"),
@@ -96,8 +95,8 @@ function setup(frameCount = 2) {
 }
 
 describe("GeneratePixelArt", () => {
-  it("generates a reference and runs the character DGL", async () => {
-    const { useCase, backend, runDgl, images } = setup(8);
+  it("generates a still with the SDXL engine", async () => {
+    const { useCase, backend, runDgl, images } = setup(1);
 
     const result = await useCase.execute(
       "session-1",
@@ -107,29 +106,17 @@ describe("GeneratePixelArt", () => {
     );
 
     expect(backend.generate).not.toHaveBeenCalled();
-    expect(runDgl).toHaveBeenCalledTimes(2);
-    expect(result.mode).toBe("full");
-    expect(result.images).toHaveLength(8);
+    expect(runDgl).toHaveBeenCalledOnce();
+    expect(result.mode).toBe("sdxl");
+    expect(result.images).toHaveLength(1);
 
-    const referenceScript = runDgl.mock.calls[0][0] as string;
-    expect(referenceScript).toContain("apply_lora");
-    expect(referenceScript).toContain("reference/frame-00.png");
-
-    const script = runDgl.mock.calls[1][0] as string;
-    expect(script).toContain("ip_adapter::apply");
-    expect(script).toContain("controlnet::load");
-    expect(script).toContain("apply_lora");
-    expect(script).toContain("reference.png");
-
-    const jobDirs = readdirSync(join(dir, "out"));
-    const poseFile = jobDirs
-      .map((folder) =>
-        join(dir, "out", folder, "poses", "pose-00.png"),
-      )
-      .find(existsSync);
-    expect(poseFile).toBeTruthy();
-    expect(result.images[0].width).toBe(64);
-    expect(result.images[0].height).toBe(64);
+    const script = runDgl.mock.calls[0][0] as string;
+    expect(script).toContain("load_lora");
+    expect(script).toContain("conv_scale = 0.03125");
+    expect(script).not.toContain("ip_adapter");
+    expect(script).not.toContain("controlnet");
+    expect(script).toContain("out_00");
+    expect(result.images[0].width).toBe(512);
     expect(result.images[0].elapsedMs).toBe(500);
 
     const stored = await images.resolve(
@@ -139,8 +126,8 @@ describe("GeneratePixelArt", () => {
     expect(stored).toBeTruthy();
   });
 
-  it("generates a still item without DGL", async () => {
-    const { useCase, backend, runDgl } = setup();
+  it("routes item stills through SDXL too", async () => {
+    const { useCase, backend, runDgl } = setup(1);
 
     const result = await useCase.execute(
       "session-2",
@@ -149,13 +136,11 @@ describe("GeneratePixelArt", () => {
       new AbortController().signal,
     );
 
-    expect(backend.generate).toHaveBeenCalledOnce();
-    expect(runDgl).not.toHaveBeenCalled();
-    expect(result.mode).toBe("none");
+    expect(backend.generate).not.toHaveBeenCalled();
+    expect(runDgl).toHaveBeenCalledOnce();
+    expect(result.mode).toBe("sdxl");
     expect(result.images).toHaveLength(1);
-    expect(result.images[0].width).toBe(
-      RECIPES.item.postprocess.grid.width,
-    );
+    expect(result.images[0].width).toBe(512);
   });
 
   it("resolves a random seed before planning", async () => {
@@ -173,7 +158,7 @@ describe("GeneratePixelArt", () => {
     expect(script).toContain(`seed = ${result.images[0].seed}`);
   });
 
-  it("adds a tileset atlas for tile recipes", async () => {
+  it("saves the raw tile without a composite atlas", async () => {
     const { useCase, runDgl } = setup(1);
 
     const result = await useCase.execute(
@@ -184,13 +169,12 @@ describe("GeneratePixelArt", () => {
     );
 
     expect(runDgl).toHaveBeenCalledOnce();
-    expect(result.images).toHaveLength(2);
-    expect(result.images[0].width).toBe(32);
-    expect(result.images[1].width).toBe(96);
+    expect(result.images).toHaveLength(1);
+    expect(result.images[0].width).toBe(512);
   });
 
   it("propagates DGL failures", async () => {
-    const { useCase, runDgl } = setup();
+    const { useCase, runDgl } = setup(1);
     runDgl.mockRejectedValue(new Error("out of memory"));
 
     await expect(

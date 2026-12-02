@@ -14,6 +14,7 @@ import {
   type PixelAssetPlan,
 } from "../../../shared/pixelart/plan";
 import { buildStillScript } from "../../../shared/pixelart/dgl";
+import { resolveRecipe } from "../../../shared/pixelart/recipes";
 import {
   postProcessPng,
   postProcessPngs,
@@ -31,6 +32,8 @@ export type PixelArtModels = {
   weights: string;
   motion: string;
   lora: string;
+  sdxl: string;
+  xlLora: string;
   clipVision: string;
   ipAdapter: string;
   control: string;
@@ -72,6 +75,38 @@ export class GeneratePixelArt {
 
     const basePlan = this.plan(params, seed, jobDir);
     const started = Date.now();
+
+    if (basePlan.mode === "sdxl") {
+      if (!basePlan.script) {
+        throw new Error("The SDXL recipe did not produce a DGL program.");
+      }
+      const result = await this.deps.runDgl(
+        basePlan.script,
+        jobDir,
+        onProgress,
+        signal,
+      );
+      const processed = result.frames;
+      const warnings: string[] = [];
+      const images: GeneratedImage[] = [];
+      for (const frame of processed) {
+        images.push(
+          await this.saveFrame(
+            sessionId,
+            frame,
+            basePlan,
+            seed,
+            result.elapsedMs,
+          ),
+        );
+      }
+      return {
+        mode: basePlan.mode,
+        images,
+        elapsedMs: result.elapsedMs,
+        warnings,
+      };
+    }
 
     if (basePlan.mode === "none") {
       const still = await this.generateStill(
@@ -175,32 +210,35 @@ export class GeneratePixelArt {
     reference?: string,
     posesDir?: string,
   ): PixelAssetPlan {
+    const recipe = resolveRecipe(params.assetType);
+    const sdxl = recipe.engine === "sdxl";
     return planPixelAsset({
       type: params.assetType,
       prompt: params.prompt,
       negativePrompt: params.negativePrompt,
       seed,
       models: {
-        weights: this.deps.models.weights,
-        motion: this.deps.models.motion,
-        lora: this.deps.models.lora,
-        clipVision: this.deps.models.clipVision,
-        ipAdapter: this.deps.models.ipAdapter,
-        control: this.deps.models.control,
+        weights: sdxl ? this.deps.models.sdxl : this.deps.models.weights,
+        motion: sdxl ? undefined : this.deps.models.motion,
+        lora: sdxl ? this.deps.models.xlLora : this.deps.models.lora,
+        clipVision: sdxl ? undefined : this.deps.models.clipVision,
+        ipAdapter: sdxl ? undefined : this.deps.models.ipAdapter,
+        control: sdxl ? undefined : this.deps.models.control,
       },
       inputs: {
-        reference,
-        posesDir:
-          posesDir ??
-          (existsSync(this.deps.models.posesDir)
-            ? this.deps.models.posesDir
-            : undefined),
+        reference: sdxl ? undefined : reference,
+        posesDir: sdxl
+          ? undefined
+          : (posesDir ??
+            (existsSync(this.deps.models.posesDir)
+              ? this.deps.models.posesDir
+              : undefined)),
       },
       outputDir: jobDir,
       includeVideo: false,
       overrides: {
-        width: params.width,
-        height: params.height,
+        width: sdxl ? undefined : params.width,
+        height: sdxl ? undefined : params.height,
         steps: params.steps,
       },
     });

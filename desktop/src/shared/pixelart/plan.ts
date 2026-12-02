@@ -80,7 +80,10 @@ export function planPixelAsset(
       width: positive(overrides.width, base.generation.width),
       height: positive(overrides.height, base.generation.height),
       steps: positive(overrides.steps, base.generation.steps),
-      frames: positive(overrides.frames, base.generation.frames),
+      frames:
+        base.engine === "sdxl"
+          ? 1
+          : positive(overrides.frames, base.generation.frames),
     },
   };
 

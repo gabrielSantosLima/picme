@@ -8,6 +8,8 @@ import {
 describe("pixel pack manifest", () => {
   it("pins every asset with a URL, size and checksum", () => {
     expect(PIXEL_PACK_ITEMS.map((item) => item.id)).toEqual([
+      "sdxl",
+      "xlLora",
       "lora",
       "motion",
       "clipVision",
@@ -27,6 +29,10 @@ describe("pixel pack manifest", () => {
 
   it("resolves paths inside the pack root", () => {
     const paths = pixelPackPaths("C:/models/pixel");
+    expect(paths.sdxl.endsWith("pixelartdiffusionxl_spriteShaper.safetensors")).toBe(
+      true,
+    );
+    expect(paths.xlLora.endsWith("pixel-art-xl.safetensors")).toBe(true);
     expect(paths.lora.endsWith("pixel_f2_sd15.safetensors")).toBe(
       true,
     );

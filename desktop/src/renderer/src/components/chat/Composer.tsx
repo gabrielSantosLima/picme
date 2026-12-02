@@ -47,8 +47,11 @@ const ASSET_TYPES: (AssetType | "none" | "auto")[] = [
 const DGL_TYPES: (AssetType | "none")[] = [
   "character",
   "creature",
+  "item",
   "effect",
+  "scene",
   "tile",
+  "ui",
 ];
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none transition focus:border-violet-400/50";
@@ -79,7 +82,9 @@ export function Composer({
   const recipe =
     effectiveAsset === "none" ? null : resolveRecipe(effectiveAsset);
   const summary = recipe
-    ? `${recipe.generation.width}×${recipe.generation.height} gen · ${recipe.postprocess.grid.width}px · ${recipe.postprocess.palette.size} colors · ${recipe.export.formats.join("/")}`
+    ? recipe.engine === "sdxl"
+      ? `${recipe.generation.width}×${recipe.generation.height} raw · ${recipe.export.formats.join("/")}`
+      : `${recipe.generation.width}×${recipe.generation.height} gen · ${recipe.postprocess.grid.width}px · ${recipe.postprocess.palette.size} colors · ${recipe.export.formats.join("/")}`
     : null;
   const packReady = packStatus?.state === "ready";
   const packDownloading = packStatus?.state === "downloading";

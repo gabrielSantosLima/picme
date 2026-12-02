@@ -125,6 +125,7 @@ export function ChatTranscript({
                               src={frame.url}
                               alt=""
                               className="h-full w-full object-contain"
+                              style={{ imageRendering: "pixelated" }}
                             />
                           </button>
                         ))}

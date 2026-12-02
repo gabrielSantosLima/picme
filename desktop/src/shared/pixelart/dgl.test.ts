@@ -20,11 +20,51 @@ const inputs = {
   posesDir: "C:\\input\\walk",
 };
 
+const legacyCharacter = {
+  ...RECIPES.character,
+  engine: "sd15" as const,
+  generation: {
+    ...RECIPES.character.generation,
+    width: 512,
+    height: 512,
+    cfg: 8,
+    sampler: "euler",
+    lora: "pixel-art",
+    reference: "ip-adapter" as const,
+    control: "openpose" as const,
+    motion: "animatediff" as const,
+    frames: 8,
+    fps: 8,
+  },
+};
+
+const legacyTile = {
+  ...RECIPES.tile,
+  engine: "sd15" as const,
+  generation: {
+    ...RECIPES.tile.generation,
+    width: 512,
+    height: 512,
+    motion: "none" as const,
+  },
+};
+
+const legacyStill = {
+  ...RECIPES.item,
+  engine: "sd15" as const,
+  generation: {
+    ...RECIPES.item.generation,
+    motion: "none" as const,
+    tiling: "none" as const,
+    frames: 1,
+  },
+};
+
 function request(
   overrides: Partial<DglBuildRequest> = {},
 ): DglBuildRequest {
   return {
-    recipe: RECIPES.character,
+    recipe: legacyCharacter,
     prompt: "a knight walking",
     negativePrompt: "blurry",
     seed: 42,
@@ -37,135 +77,107 @@ function request(
 }
 
 describe("resolveDglMode", () => {
-  it("uses the full combo when every asset is present", () => {
-    expect(resolveDglMode(RECIPES.character, models, inputs)).toBe(
-      "full",
-    );
+  it("routes every current recipe to the SDXL still engine", () => {
+    for (const type of ["character", "item", "scene", "tile", "ui"] as const) {
+      expect(resolveDglMode(RECIPES[type], models, inputs)).toBe("sdxl");
+    }
   });
 
-  it("falls back deterministically", () => {
+  it("keeps the legacy SD1.5 fallbacks", () => {
+    expect(resolveDglMode(legacyCharacter, models, inputs)).toBe("full");
     expect(
-      resolveDglMode(RECIPES.character, models, {
-        reference: inputs.reference,
-      }),
+      resolveDglMode(legacyCharacter, models, { reference: inputs.reference }),
     ).toBe("identity");
     expect(
-      resolveDglMode(RECIPES.character, models, {
-        posesDir: inputs.posesDir,
-      }),
+      resolveDglMode(legacyCharacter, models, { posesDir: inputs.posesDir }),
     ).toBe("controlled");
-    expect(resolveDglMode(RECIPES.character, models, {})).toBe("fast");
+    expect(resolveDglMode(legacyCharacter, models, {})).toBe("fast");
     expect(
-      resolveDglMode(RECIPES.character, { weights: models.weights }, {}),
+      resolveDglMode(legacyCharacter, { weights: models.weights }, {}),
     ).toBe("none");
-  });
-
-  it("routes tiles to seamless and stills to img_gen", () => {
-    expect(resolveDglMode(RECIPES.tile, { weights: "x" }, {})).toBe(
-      "seamless",
-    );
-    expect(resolveDglMode(RECIPES.scene, models, inputs)).toBe("none");
-    expect(resolveDglMode(RECIPES.item, models, inputs)).toBe("none");
-    expect(resolveDglMode(RECIPES.ui, models, inputs)).toBe("none");
+    expect(resolveDglMode(legacyTile, { weights: "x" }, {})).toBe("seamless");
+    expect(resolveDglMode(legacyStill, models, inputs)).toBe("none");
   });
 });
 
 describe("buildDglScript", () => {
-  it("emits the full character program", () => {
-    const { mode, script } = buildDglScript(request());
-    expect(mode).toBe("full");
-    expect(script).toBeTruthy();
+  it("emits the SDXL still program with the XL LoRA", () => {
+    const { mode, script } = buildDglScript(
+      request({ recipe: RECIPES.character }),
+    );
+    expect(mode).toBe("sdxl");
     const source = script as string;
-
-    expect(source).toContain("animatediff::load(motion");
-    expect(source).toContain("animatediff::apply(base_unet, motion_module)");
+    expect(source).toContain("load_lora(lora)");
     expect(source).toContain(
       "apply_lora(original_unet, lora_adapter, weight = 0.5)",
     );
-    expect(source).toContain("ip_adapter::load(ip_adapter");
-    expect(source).toContain("controlnet::load(control");
-    expect(source).toContain("tensor::concat(hint_frames, axis = 3)");
+    expect(source).toContain('conv_scale = 0.03125');
     expect(source).toContain("image::save(out_00");
-    expect(source).toContain("image::save(out_07");
-    expect(source).toContain("video::save(out_video");
-    expect(source).toContain("width = 512");
-    expect(source).toContain("height = 512");
-    expect(source).toContain("frames = 8");
+    expect(source).toContain("width = 1024");
+    expect(source).not.toContain("animatediff");
+    expect(source).not.toContain("ip_adapter");
+    expect(source).not.toContain("controlnet");
+    expect(source).not.toContain("out_01");
+  });
+
+  it("uses circular VAE for seamless tiles", () => {
+    const { script } = buildDglScript(
+      request({ recipe: RECIPES.tile, includeVideo: false }),
+    );
+    const source = script as string;
+    expect(source).toContain("circular_x = true, circular_y = true");
+    expect(source).not.toContain("out_01");
   });
 
   it("uses forward slashes and escapes prompt strings", () => {
     const { script } = buildDglScript(
       request({
+        recipe: RECIPES.character,
         prompt: 'a "quoted" knight\\path\nsecond line',
         outputDir: "C:\\out\\job-2\\",
       }),
     );
     const source = script as string;
-    expect(source).toContain("weights = \"C:/models/sd15.gguf\"");
-    expect(source).toContain("out_00 = \"C:/out/job-2/frame-00.png\"");
+    expect(source).toContain('weights = "C:/models/sd15.gguf"');
+    expect(source).toContain('out_00 = "C:/out/job-2/frame-00.png"');
     expect(source).toContain(
       'prompt = "a \\"quoted\\" knight\\\\path\\nsecond line"',
     );
   });
 
-  it("drops IP-Adapter in controlled mode", () => {
+  it("keeps the legacy SD1.5 full program", () => {
     const { mode, script } = buildDglScript(
-      request({ inputs: { posesDir: inputs.posesDir } }),
+      request({ recipe: legacyCharacter, models: { ...models, lora: undefined } }),
     );
-    expect(mode).toBe("controlled");
+    expect(mode).toBe("full");
     const source = script as string;
-    expect(source).not.toContain("ip_adapter::load");
-    expect(source).not.toContain("clip_vision");
-    expect(source).toContain("controlnet::apply");
+    expect(source).toContain("animatediff::load(motion");
+    expect(source).toContain("ip_adapter::load(ip_adapter");
+    expect(source).toContain("controlnet::load(control");
+    expect(source).toContain("image::save(out_07");
+    expect(source).toContain("video::save(out_video");
   });
 
-  it("drops ControlNet in identity mode", () => {
+  it("omits the motion module for legacy seamless tiles", () => {
     const { mode, script } = buildDglScript(
-      request({ inputs: { reference: inputs.reference } }),
-    );
-    expect(mode).toBe("identity");
-    const source = script as string;
-    expect(source).toContain("ip_adapter::apply");
-    expect(source).not.toContain("controlnet::load");
-    expect(source).not.toContain("to_hint");
-  });
-
-  it("keeps only AnimateDiff and LoRA in fast mode", () => {
-    const { mode, script } = buildDglScript(request({ inputs: {} }));
-    expect(mode).toBe("fast");
-    const source = script as string;
-    expect(source).toContain("animatediff::apply");
-    expect(source).not.toContain("ip_adapter");
-    expect(source).not.toContain("controlnet");
-    expect(source).toContain("apply_lora");
-  });
-
-  it("omits the motion module for seamless tiles", () => {
-    const { mode, script } = buildDglScript(
-      request({
-        recipe: RECIPES.tile,
-        includeVideo: false,
-      }),
+      request({ recipe: legacyTile, includeVideo: false }),
     );
     expect(mode).toBe("seamless");
     const source = script as string;
     expect(source).toContain("circular_x = true, circular_y = true");
     expect(source).not.toContain("animatediff");
-    expect(source).not.toContain("video::save");
-    expect(source).toContain("image::save(out_00, pixels)");
     expect(source).not.toContain("out_01");
-  });
-
-  it("returns no script for img_gen assets", () => {
-    const result = buildDglScript(request({ recipe: RECIPES.item }));
-    expect(result).toEqual({ mode: "none", script: null });
   });
 
   it("can omit the LoRA", () => {
     const { script } = buildDglScript(
-      request({ models: { ...models, lora: undefined } }),
+      request({
+        recipe: RECIPES.character,
+        models: { ...models, lora: undefined },
+      }),
     );
-    expect(script).not.toContain("load_lora");
-    expect(script).toContain("load_unet(weights");
+    const source = script as string;
+    expect(source).not.toContain("load_lora");
+    expect(source).toContain("load_unet(weights");
   });
 });

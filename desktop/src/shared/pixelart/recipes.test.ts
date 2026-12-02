@@ -27,13 +27,13 @@ describe("recipes", () => {
   });
 
   it("exposes the per-type pipeline intent", () => {
-    expect(RECIPES.character.generation.motion).toBe("animatediff");
-    expect(RECIPES.character.generation.control).toBe("openpose");
-    expect(RECIPES.character.generation.reference).toBe("ip-adapter");
-    expect(RECIPES.creature.generation.control).toBe("none");
-    expect(RECIPES.effect.generation.motion).toBe("animatediff");
-    expect(RECIPES.effect.generation.reference).toBe("none");
-    expect(RECIPES.scene.generation.motion).toBe("none");
+    for (const type of ASSET_TYPES) {
+      expect(RECIPES[type].engine).toBe("sdxl");
+      expect(RECIPES[type].generation.motion).toBe("none");
+      expect(RECIPES[type].generation.reference).toBe("none");
+      expect(RECIPES[type].generation.control).toBe("none");
+      expect(RECIPES[type].generation.frames).toBe(1);
+    }
     expect(RECIPES.scene.generation.upscale).toBe("2x");
     expect(RECIPES.tile.generation.tiling).toBe("seamless");
     expect(RECIPES.ui.postprocess.palette).toEqual({
@@ -43,12 +43,10 @@ describe("recipes", () => {
   });
 
   it("classifies animation and DGL usage", () => {
-    expect(isAnimated(RECIPES.character)).toBe(true);
-    expect(isAnimated(RECIPES.item)).toBe(false);
-    expect(usesDgl(RECIPES.character)).toBe(true);
-    expect(usesDgl(RECIPES.tile)).toBe(true);
-    expect(usesDgl(RECIPES.scene)).toBe(false);
-    expect(usesDgl(RECIPES.item)).toBe(false);
+    for (const type of ASSET_TYPES) {
+      expect(isAnimated(RECIPES[type])).toBe(false);
+      expect(usesDgl(RECIPES[type])).toBe(true);
+    }
   });
 
   it("validates asset types", () => {
