@@ -54,7 +54,7 @@ const DGL_TYPES: (AssetType | "none")[] = [
   "ui",
 ];
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none transition focus:border-violet-400/50";
+  "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[13px] text-zinc-200 outline-none transition focus:border-violet-400/50";
 
 export function Composer({
   value,
@@ -124,7 +124,7 @@ export function Composer({
               className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#11141c] p-4 shadow-2xl shadow-black/60"
             >
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
+              <div className="text-[12px] font-medium uppercase tracking-[0.16em] text-zinc-500">
                 {t("composer.options")}
               </div>
               <button
@@ -226,7 +226,7 @@ export function Composer({
                   <button
                     type="button"
                     onClick={() => onOptionsChange({ seed: -1 })}
-                    className="shrink-0 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[11px] text-zinc-300 transition hover:border-white/20"
+                    className="shrink-0 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[12px] text-zinc-300 transition hover:border-white/20"
                   >
                     {t("composer.random")}
                   </button>
@@ -251,14 +251,14 @@ export function Composer({
               <button
                 type="button"
                 onClick={onResetOptions}
-                className="rounded-lg px-1.5 py-1 text-[11px] text-zinc-500 transition hover:text-zinc-300"
+                className="rounded-lg px-1.5 py-1 text-[12px] text-zinc-500 transition hover:text-zinc-300"
               >
                 {t("composer.reset")}
               </button>
               <button
                 type="button"
                 onClick={() => setOptionsOpen(false)}
-                className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] text-zinc-300 transition hover:border-white/20"
+                className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[12px] text-zinc-300 transition hover:border-white/20"
               >
                 {t("composer.close")}
               </button>
@@ -274,7 +274,7 @@ export function Composer({
                 key={type}
                 type="button"
                 onClick={() => onAssetTypeChange(type)}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] transition ${
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition ${
                   assetType === type
                     ? "border-violet-400/50 bg-violet-400/15 text-violet-100"
                     : "border-transparent text-zinc-500 hover:border-white/10 hover:text-zinc-300"
@@ -286,7 +286,7 @@ export function Composer({
           </div>
 
           {effectiveAsset !== "none" ? (
-            <div className="px-2 pb-1.5 text-[10px] leading-relaxed text-zinc-600">
+            <div className="px-2 pb-1.5 text-[12px] leading-relaxed text-zinc-600">
               {t(`asset.desc.${effectiveAsset}` as MessageKey)}
               {summary ? (
                 <span className="text-zinc-500"> · {summary}</span>
@@ -295,7 +295,7 @@ export function Composer({
           ) : null}
 
           {needsPack && !packReady ? (
-            <div className="mx-1 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-2.5 py-1.5 text-[10px] text-amber-200">
+            <div className="mx-1 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-2.5 py-1.5 text-[12px] text-amber-200">
               <span className="truncate">
                 {packDownloading
                   ? t("pack.downloading", {
@@ -309,7 +309,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={onDownloadPack}
-                  className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/30 px-2 py-1 text-[10px] text-amber-100 transition hover:bg-amber-300/10"
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/30 px-2 py-1 text-[12px] text-amber-100 transition hover:bg-amber-300/10"
                 >
                   <FiDownload className="h-3 w-3" />
                   {t("pack.download")}
@@ -335,7 +335,7 @@ export function Composer({
               }
             }}
             placeholder={t("composer.placeholder")}
-            className="max-h-[200px] min-h-[52px] w-full resize-none bg-transparent px-3 py-3 text-[13px] leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-600"
+            className="max-h-[200px] min-h-[52px] w-full resize-none bg-transparent px-3 py-3 text-[14px] leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-600"
           />
           <div className="flex items-center gap-2 px-1 pb-1 pt-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
@@ -365,7 +365,7 @@ export function Composer({
               <button
                 type="button"
                 onClick={onCancel}
-                className="flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3.5 py-2 text-[12px] font-semibold text-red-300 transition hover:bg-red-400/20"
+                className="flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3.5 py-2 text-[13px] font-semibold text-red-300 transition hover:bg-red-400/20"
               >
                 <FiSquare className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("chat.cancel")}</span>
@@ -375,7 +375,7 @@ export function Composer({
                 type="button"
                 onClick={send}
                 disabled={!canSend}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 via-violet-500 to-pink-500 px-3.5 py-2 text-[12px] font-semibold text-white shadow-lg shadow-violet-900/30 transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 via-violet-500 to-pink-500 px-3.5 py-2 text-[13px] font-semibold text-white shadow-lg shadow-violet-900/30 transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <FiSend className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("composer.send")}</span>
@@ -383,7 +383,7 @@ export function Composer({
             )}
           </div>
         </div>
-        <div className="mt-2 text-center text-[10px] text-zinc-600">
+        <div className="mt-2 text-center text-[12px] text-zinc-600">
           {t("composer.hint")}
         </div>
       </div>
@@ -404,7 +404,7 @@ function OptionButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-2 py-1 text-[10px] text-zinc-500 transition hover:border-white/15 hover:text-zinc-300"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-2 py-1 text-[12px] text-zinc-500 transition hover:border-white/15 hover:text-zinc-300"
     >
       {icon}
       {label}
@@ -421,7 +421,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+      <span className="mb-1.5 block text-[12px] font-medium uppercase tracking-[0.12em] text-zinc-500">
         {label}
       </span>
       {children}

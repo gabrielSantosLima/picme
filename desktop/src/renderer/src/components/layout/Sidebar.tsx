@@ -51,7 +51,7 @@ export function Sidebar({
           <div className="text-[15px] font-semibold tracking-tight text-white">
             PicMe
           </div>
-          <div className="truncate text-[11px] text-zinc-500">
+          <div className="truncate text-[12px] text-zinc-500">
             {t("app.tagline")}
           </div>
         </div>
@@ -69,12 +69,12 @@ export function Sidebar({
       </div>
 
       <div className="mt-7 flex-1 overflow-y-auto px-3">
-        <div className="px-2 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-600">
+        <div className="px-2 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-600">
           {t("sidebar.sessions")}
         </div>
 
         {sessions.length === 0 ? (
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-[12px] leading-relaxed text-zinc-500">
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-[13px] leading-relaxed text-zinc-500">
             <FiMessageSquare className="h-4 w-4 shrink-0" />
             <span>{t("sidebar.noSessions")}</span>
           </div>
@@ -108,10 +108,10 @@ export function Sidebar({
                       </span>
                     )}
                     <div className="min-w-0">
-                      <div className="truncate text-[12px] text-zinc-200">
+                      <div className="truncate text-[13px] text-zinc-200">
                         {session.title}
                       </div>
-                      <div className="text-[10px] text-zinc-600">
+                      <div className="text-[11px] text-zinc-600">
                         {formatDate(session.updatedAt)}
                       </div>
                     </div>
@@ -133,13 +133,13 @@ export function Sidebar({
       </div>
 
       <div className="border-t border-white/5 px-4 py-4">
-        <div className="flex items-center justify-between text-[11px] text-zinc-500">
+        <div className="flex items-center justify-between text-[12px] text-zinc-500">
           <span>{t("sidebar.footer")}</span>
           <span className="tabular-nums">
             {appInfo ? `v${appInfo.version}` : "…"}
           </span>
         </div>
-        <div className="mt-2 flex items-center gap-2 text-[10px] text-zinc-500">
+        <div className="mt-2 flex items-center gap-2 text-[11px] text-zinc-500">
           <ChannelBadge channel={appInfo?.channel} />
           <span className="truncate">
             {appInfo ? `${appInfo.platform} · ${appInfo.arch}` : "…"}

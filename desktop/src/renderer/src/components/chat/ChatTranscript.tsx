@@ -37,18 +37,44 @@ export function ChatTranscript({
   onRetry,
 }: Props) {
   const { t } = useI18n();
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [messages]);
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
+    });
+    observer.observe(content);
+    scroller.scrollTop = scroller.scrollHeight;
+    return () => observer.disconnect();
+  }, []);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottom.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+  };
 
   const stageLabel = (stage?: string) =>
     t(STAGE_KEYS[stage ?? "working"] ?? "chat.stage.working");
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div
+      ref={scrollRef}
+      onScroll={handleScroll}
+      className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+    >
+      <div
+        ref={contentRef}
+        className="mx-auto flex w-full max-w-3xl flex-col gap-5"
+      >
         {messages.map((message) =>
           message.role === "user" ? (
             <div key={message.id} className="flex justify-end">
@@ -64,7 +90,7 @@ export function ChatTranscript({
                 className="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
               />
               <div className="min-w-0 flex-1">
-                <div className="mb-1 text-[11px] font-medium text-zinc-500">
+                <div className="mb-1 text-[13px] font-medium text-zinc-500">
                   PicMe
                 </div>
                 {message.kind === "error" ? (
@@ -80,7 +106,7 @@ export function ChatTranscript({
                       <button
                         type="button"
                         onClick={() => onRetry(message)}
-                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[10px] text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07]"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[13px] text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07]"
                       >
                         <FiRefreshCw className="h-3 w-3" />
                         {t("chat.retry")}
@@ -102,7 +128,7 @@ export function ChatTranscript({
                     />
                     {message.images && message.images.length > 1 ? (
                       <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
-                        <span className="shrink-0 text-[10px] text-zinc-500">
+                        <span className="shrink-0 text-[13px] text-zinc-500">
                           {["character", "creature", "effect"].includes(
                             message.assetType ?? "",
                           )
@@ -143,11 +169,11 @@ export function ChatTranscript({
                         />
                       </div>
                     ) : null}
-                    <div className="flex items-center gap-2 text-[12px] text-zinc-300">
+                    <div className="flex items-center gap-2 text-[13px] text-zinc-300">
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-600 border-t-violet-400" />
                       {t("chat.generating")}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-500">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-zinc-500">
                       <span>{stageLabel(message.progress?.stage)}</span>
                       {message.progress?.step != null &&
                       message.progress.totalSteps ? (
@@ -199,7 +225,6 @@ export function ChatTranscript({
             </div>
           ),
         )}
-        <div ref={endRef} />
       </div>
     </div>
   );

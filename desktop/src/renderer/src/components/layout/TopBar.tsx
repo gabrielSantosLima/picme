@@ -28,12 +28,12 @@ export function TopBar({
         <div className="truncate text-[13px] font-medium text-zinc-300">
           {title ?? t("topBar.workspace")}
         </div>
-        <span className="hidden rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] font-medium tracking-wide text-zinc-400 sm:inline">
+        <span className="hidden rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-400 sm:inline">
           {t("topBar.status")}
         </span>
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
-        <span className="hidden max-w-[180px] truncate text-[11px] text-zinc-500 lg:inline">
+        <span className="hidden max-w-[180px] truncate text-[12px] text-zinc-500 lg:inline">
           {appInfo?.name ?? "PicMe Desktop"}
         </span>
         <ChannelBadge channel={appInfo?.channel} />

@@ -24,7 +24,7 @@ export function EmptyState({ onPick }: { onPick: (value: string) => void }) {
             className="h-24 w-24 rounded-[22px] object-contain"
           />
         </div>
-        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.24em] text-violet-300/80">
+        <p className="mb-3 text-[12px] font-medium uppercase tracking-[0.24em] text-violet-300/80">
           PicMe Desktop
         </p>
         <h1 className="text-balance text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]">
@@ -39,7 +39,7 @@ export function EmptyState({ onPick }: { onPick: (value: string) => void }) {
               key={key}
               type="button"
               onClick={() => onPick(t(key))}
-              className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 text-left text-[11px] text-zinc-400 transition hover:border-violet-400/40 hover:bg-violet-400/10 hover:text-zinc-200"
+              className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 text-left text-[12px] text-zinc-400 transition hover:border-violet-400/40 hover:bg-violet-400/10 hover:text-zinc-200"
             >
               {t(key)}
             </button>
