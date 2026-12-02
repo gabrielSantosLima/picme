@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { renderWalkPoses } from "../../../shared/pixelart/poses";
+import { renderOpenPoseWalk } from "../../../shared/pixelart/poses";
 
 export async function writeWalkPoseHints(
   dir: string,
@@ -9,7 +9,7 @@ export async function writeWalkPoseHints(
   frames: number,
 ): Promise<void> {
   await mkdir(dir, { recursive: true });
-  const poses = renderWalkPoses(size, frames);
+  const poses = renderOpenPoseWalk(size, frames);
   await Promise.all(
     poses.map(async (image, index) => {
       const png = new PNG({ width: image.width, height: image.height });

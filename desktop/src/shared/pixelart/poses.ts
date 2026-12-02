@@ -67,6 +67,148 @@ function line(
   }
 }
 
+export const OPENPOSE_COLORS: Rgb[] = [
+  [255, 0, 0],
+  [255, 85, 0],
+  [255, 170, 0],
+  [255, 255, 0],
+  [170, 255, 0],
+  [85, 255, 0],
+  [0, 255, 0],
+  [0, 255, 85],
+  [0, 255, 170],
+  [0, 255, 255],
+  [0, 170, 255],
+  [0, 85, 255],
+  [0, 0, 255],
+  [85, 0, 255],
+  [170, 0, 255],
+  [255, 0, 255],
+  [255, 0, 170],
+  [255, 0, 85],
+];
+
+type Joint = { x: number; y: number };
+
+const OPENPOSE_LIMBS: [number, number][] = [
+  [1, 2],
+  [1, 5],
+  [2, 3],
+  [3, 4],
+  [5, 6],
+  [6, 7],
+  [1, 8],
+  [8, 9],
+  [9, 10],
+  [1, 11],
+  [11, 12],
+  [12, 13],
+  [1, 0],
+  [0, 14],
+  [14, 16],
+  [0, 15],
+  [15, 17],
+];
+
+function extend(base: Joint, angle: number, length: number): Joint {
+  return {
+    x: base.x + Math.sin(angle) * length,
+    y: base.y + Math.cos(angle) * length,
+  };
+}
+
+export function renderOpenPoseWalk(
+  size = 512,
+  frames = 8,
+): RgbaImage[] {
+  const scale = size / 512;
+  const poses: RgbaImage[] = [];
+
+  for (let frame = 0; frame < frames; frame += 1) {
+    const image = createImage(size, size);
+    image.data.fill(0);
+    for (let i = 3; i < image.data.length; i += 4) {
+      image.data[i] = 255;
+    }
+
+    const phase = (frame / frames) * Math.PI * 2;
+    const bob = Math.sin(phase * 2) * 4 * scale;
+    const neck: Joint = { x: 262 * scale, y: 190 * scale + bob };
+    const nose: Joint = { x: 300 * scale, y: 154 * scale + bob };
+    const rightShoulder: Joint = { x: 258 * scale, y: 196 * scale + bob };
+    const leftShoulder: Joint = { x: 266 * scale, y: 194 * scale + bob };
+    const rightHip: Joint = { x: 254 * scale, y: 292 * scale + bob };
+    const leftHip: Joint = { x: 262 * scale, y: 290 * scale + bob };
+
+    const arm = (shoulder: Joint, legPhase: number) => {
+      const swing = Math.sin(legPhase) * 0.55;
+      const bend = 0.3 + Math.max(0, -Math.sin(legPhase)) * 0.3;
+      const elbow = extend(shoulder, swing, 55 * scale);
+      const wrist = extend(elbow, swing - bend, 55 * scale);
+      return [elbow, wrist];
+    };
+    const [rightElbow, rightWrist] = arm(rightShoulder, phase + Math.PI);
+    const [leftElbow, leftWrist] = arm(leftShoulder, phase);
+
+    const leg = (hip: Joint, legPhase: number) => {
+      const thigh = Math.sin(legPhase) * 0.7;
+      const bend = 0.2 + Math.max(0, -Math.sin(legPhase)) * 0.55;
+      const knee = extend(hip, thigh, 70 * scale);
+      const ankle = extend(knee, thigh - bend, 70 * scale);
+      return [knee, ankle];
+    };
+    const [rightKnee, rightAnkle] = leg(rightHip, phase);
+    const [leftKnee, leftAnkle] = leg(leftHip, phase + Math.PI);
+
+    const joints: Joint[] = [
+      nose,
+      neck,
+      rightShoulder,
+      rightElbow,
+      rightWrist,
+      leftShoulder,
+      leftElbow,
+      leftWrist,
+      rightHip,
+      rightKnee,
+      rightAnkle,
+      leftHip,
+      leftKnee,
+      leftAnkle,
+      { x: nose.x - 6 * scale, y: nose.y - 4 * scale },
+      { x: nose.x + 2 * scale, y: nose.y - 4 * scale },
+      { x: nose.x - 14 * scale, y: nose.y },
+      { x: nose.x - 8 * scale, y: nose.y },
+    ];
+
+    OPENPOSE_LIMBS.forEach(([from, to], index) => {
+      const color = OPENPOSE_COLORS[index];
+      line(
+        image,
+        joints[from].x,
+        joints[from].y,
+        joints[to].x,
+        joints[to].y,
+        6 * scale,
+        color,
+      );
+    });
+    joints.forEach((joint, index) => {
+      disc(
+        image,
+        joint.x,
+        joint.y,
+        4 * scale,
+        OPENPOSE_COLORS[index % OPENPOSE_COLORS.length],
+      );
+    });
+
+    poses.push(image);
+  }
+
+  return poses;
+}
+
 export function renderWalkPoses(
   size = 512,
   frames = 8,

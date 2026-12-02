@@ -113,8 +113,10 @@ development; packaged builds read `package.json.channel`.
   item/UI/character/creature, and the `pixel` LoRA trigger only for DGL.
 - DGL: `src/shared/pixelart/dgl.ts` generates the per-type program. Generated
   programs are compiled by the real `sd-cli --check` in a conditional test.
-- Poses: `src/shared/pixelart/poses.ts` renders the 8-frame OpenPose walk hint
-  deterministically; `PoseHints` writes it per job. `GeneratePixelArt` uses it
+- Poses: `src/shared/pixelart/poses.ts` renders the COCO-18 OpenPose walk
+  hint with the canonical limb colors and a profile stride
+  (`renderOpenPoseWalk`); the older front-view `renderWalkPoses` stays for
+  compatibility. `PoseHints` writes the COCO-18 hints per job. `GeneratePixelArt` uses it
   when the recipe asks for openpose and the ControlNet file exists, so the
   character recipe reaches `full` (reference + pose + motion).
 - Post-processing: `src/shared/pixelart/postprocess.ts` contains pure
