@@ -1,6 +1,6 @@
 {
   "name": "picme-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "PicMe Desktop — local pixel art generation",
   "main": "./out/main/index.js",
