@@ -10,11 +10,6 @@ describe("pixel pack manifest", () => {
     expect(PIXEL_PACK_ITEMS.map((item) => item.id)).toEqual([
       "sdxl",
       "xlLora",
-      "lora",
-      "motion",
-      "clipVision",
-      "ipAdapter",
-      "control",
     ]);
     for (const item of PIXEL_PACK_ITEMS) {
       expect(item.url.startsWith("https://")).toBe(true);
