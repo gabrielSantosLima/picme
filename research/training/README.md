@@ -1,7 +1,7 @@
 # Training
 
-LoRA training workspace for four SDXL SpriteShaper candidates: Super Mario
-World, Super Metroid, Pokemon and a combined candidate.
+LoRA training workspace for four SDXL SpriteShaper candidates: `source-a`,
+`source-b`, `source-c` and a combined candidate.
 
 - `configs/` — training configs
 - `scripts/` — cache, smoke-test, training and sampling scripts

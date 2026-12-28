@@ -1,7 +1,8 @@
 # PicMe Research
 
 Local/private research module for training and evaluating custom SDXL pixel-art
-LoRAs based on Super Mario World, Super Metroid and Pokemon (SNES) sprite art.
+LoRAs based on three SNES-era pixel-art reference sources (aliases `source-a`,
+`source-b` and `source-c`).
 
 The working plan lives in `research/PLAN.md` and is ignored by git.
 
