@@ -272,7 +272,7 @@ export function SetupScreen({
               type="button"
               onClick={() =>
                 void window.picme.openExternal(
-                  "https://huggingface.co/spaces/CompVis/stable-diffusion-license",
+                  "https://huggingface.co/minhymh/PixelArtDiffusion",
                 )
               }
               className="inline-flex items-center gap-1.5 text-[10px] text-zinc-500 transition hover:text-zinc-300"

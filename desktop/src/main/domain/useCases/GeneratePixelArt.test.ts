@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  GenerationParams,
-  PixelGenerationParams,
-} from "../../../shared/types";
+import type { GenerationParams } from "../../../shared/types";
 import { ImageStore } from "../services/ImageStore";
 import type { BackendProgress } from "../services/ImageBackend";
 import { GeneratePixelArt } from "./GeneratePixelArt";
@@ -37,8 +34,8 @@ function framePng(): Buffer {
 }
 
 function params(
-  overrides: Partial<PixelGenerationParams> = {},
-): PixelGenerationParams {
+  overrides: Partial<GenerationParams> = {},
+): GenerationParams {
   return {
     prompt: "a knight",
     negativePrompt: "",
@@ -48,22 +45,12 @@ function params(
     cfgScale: 7,
     seed: 42,
     sampler: "euler_a",
-    assetType: "character",
     ...overrides,
   };
 }
 
 function setup(frameCount = 1) {
   const images = new ImageStore(join(dir, "images"));
-  const backend = {
-    generate: vi.fn(
-      async (_params: GenerationParams) => ({
-        png: framePng(),
-        seed: 42,
-        elapsedMs: 100,
-      }),
-    ),
-  };
   const runDgl = vi.fn(
     async (
       _script: string,
@@ -75,28 +62,20 @@ function setup(frameCount = 1) {
     }),
   );
   const useCase = new GeneratePixelArt({
-    backend: backend as never,
     runDgl,
     images,
     models: {
-      weights: "C:/models/base.gguf",
-      motion: "C:/models/mm_sd15_v3.safetensors",
-      lora: "C:/models/pixel-art.safetensors",
-      sdxl: "C:/models/sdxl-spriteShaper.safetensors",
-      xlLora: "C:/models/pixel-art-xl.safetensors",
-      clipVision: "C:/models/clip.safetensors",
-      ipAdapter: "C:/models/ip.safetensors",
-      control: "C:/models/control.safetensors",
-      posesDir: join(dir, "missing-poses"),
+      weights: "C:/models/sdxl-spriteShaper.safetensors",
+      lora: "C:/models/pixel-art-xl.safetensors",
     },
     outputRoot: join(dir, "out"),
   });
-  return { useCase, backend, runDgl, images };
+  return { useCase, runDgl, images };
 }
 
 describe("GeneratePixelArt", () => {
   it("generates a still with the SDXL engine", async () => {
-    const { useCase, backend, runDgl, images } = setup(1);
+    const { useCase, runDgl, images } = setup(1);
 
     const result = await useCase.execute(
       "session-1",
@@ -105,7 +84,6 @@ describe("GeneratePixelArt", () => {
       new AbortController().signal,
     );
 
-    expect(backend.generate).not.toHaveBeenCalled();
     expect(runDgl).toHaveBeenCalledOnce();
     expect(result.mode).toBe("sdxl");
     expect(result.images).toHaveLength(1);
@@ -126,21 +104,20 @@ describe("GeneratePixelArt", () => {
     expect(stored).toBeTruthy();
   });
 
-  it("routes item stills through SDXL too", async () => {
-    const { useCase, backend, runDgl } = setup(1);
+  it("passes generation options to the DGL program", async () => {
+    const { useCase, runDgl } = setup(1);
 
-    const result = await useCase.execute(
+    await useCase.execute(
       "session-2",
-      params({ assetType: "item", prompt: "a potion" }),
+      params({ steps: 12, cfgScale: 5.5, sampler: "euler" }),
       () => undefined,
       new AbortController().signal,
     );
 
-    expect(backend.generate).not.toHaveBeenCalled();
-    expect(runDgl).toHaveBeenCalledOnce();
-    expect(result.mode).toBe("sdxl");
-    expect(result.images).toHaveLength(1);
-    expect(result.images[0].width).toBe(512);
+    const script = runDgl.mock.calls[0][0] as string;
+    expect(script).toContain("steps = 12");
+    expect(script).toContain("cfg_scale = 5.5");
+    expect(script).toContain('method = "euler"');
   });
 
   it("resolves a random seed before planning", async () => {
@@ -156,21 +133,6 @@ describe("GeneratePixelArt", () => {
     expect(result.images[0].seed).toBeGreaterThanOrEqual(0);
     const script = runDgl.mock.calls[0][0] as string;
     expect(script).toContain(`seed = ${result.images[0].seed}`);
-  });
-
-  it("saves the raw tile without a composite atlas", async () => {
-    const { useCase, runDgl } = setup(1);
-
-    const result = await useCase.execute(
-      "session-tile",
-      params({ assetType: "tile", prompt: "stone floor" }),
-      () => undefined,
-      new AbortController().signal,
-    );
-
-    expect(runDgl).toHaveBeenCalledOnce();
-    expect(result.images).toHaveLength(1);
-    expect(result.images[0].width).toBe(512);
   });
 
   it("propagates DGL failures", async () => {

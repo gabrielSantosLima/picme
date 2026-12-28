@@ -7,14 +7,12 @@ import type {
   AppInfo,
   AppPaths,
   AppSettings,
-  GenerationDone,
   GenerationError,
   GenerationParams,
   GenerationProgress,
   ImageSaveRequest,
   ModelProgress,
   PicmeApi,
-  PixelGenerationParams,
   Session,
   SessionSummary,
   SystemStatus,
@@ -44,19 +42,6 @@ const api: PicmeApi = {
     ipcRenderer.invoke("model:download") as Promise<void>,
   cancelModelDownload: () =>
     ipcRenderer.invoke("model:cancel") as Promise<void>,
-  startGeneration: (
-    params: GenerationParams,
-    jobId: string,
-    sessionId: string,
-  ) =>
-    ipcRenderer.invoke(
-      "generation:start",
-      params,
-      jobId,
-      sessionId,
-    ) as Promise<{ jobId: string }>,
-  cancelGeneration: () =>
-    ipcRenderer.invoke("generation:cancel") as Promise<void>,
   listSessions: () =>
     ipcRenderer.invoke("session:list") as Promise<SessionSummary[]>,
   createSession: () =>
@@ -104,7 +89,7 @@ const api: PicmeApi = {
   installUpdate: () =>
     ipcRenderer.invoke("update:install") as Promise<void>,
   startPixelGeneration: (
-    params: PixelGenerationParams,
+    params: GenerationParams,
     jobId: string,
     sessionId: string,
   ) =>
@@ -124,13 +109,6 @@ const api: PicmeApi = {
     ipcRenderer.invoke("pixel:packCancel") as Promise<void>,
   onModelProgress: (callback: (progress: ModelProgress) => void) =>
     on("model:progress", callback),
-  onGenerationProgress: (
-    callback: (progress: GenerationProgress) => void,
-  ) => on("generation:progress", callback),
-  onGenerationDone: (callback: (payload: GenerationDone) => void) =>
-    on("generation:done", callback),
-  onGenerationError: (callback: (error: GenerationError) => void) =>
-    on("generation:error", callback),
   onUpdateStatus: (callback: (status: UpdateStatus) => void) =>
     on("update:status", callback),
   onPixelProgress: (

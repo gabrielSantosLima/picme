@@ -9,23 +9,12 @@ import { CancelledError } from "../domain/services/errors";
 import type { GeneratePixelArt } from "../domain/useCases/GeneratePixelArt";
 import type { EventSender } from "./events";
 
-const assetTypes = [
-  "character",
-  "creature",
-  "item",
-  "effect",
-  "scene",
-  "tile",
-  "ui",
-] as const;
-
 const pixelSchema = z
   .object({
-    assetType: z.enum(assetTypes),
     prompt: z.string().trim().min(1).max(2000),
     negativePrompt: z.string().max(2000).default(""),
-    width: z.number().int().min(256).max(768),
-    height: z.number().int().min(256).max(768),
+    width: z.number().int().min(256).max(1024).default(1024),
+    height: z.number().int().min(256).max(1024).default(1024),
     steps: z.number().int().min(1).max(50).default(20),
     cfgScale: z.number().min(1).max(20).default(7),
     seed: z.number().int().min(-1).default(-1),

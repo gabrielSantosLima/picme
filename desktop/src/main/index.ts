@@ -10,7 +10,6 @@ import { join } from "node:path";
 import log from "electron-log/main";
 import type { AppInfo } from "../shared/types";
 import { CHANNELS, resolveChannel } from "./channels";
-import { GenerationController } from "./controllers/GenerationController";
 import { ModelController } from "./controllers/ModelController";
 import { PixelController, type PixelPack } from "./controllers/PixelController";
 import { SessionController } from "./controllers/SessionController";
@@ -41,9 +40,6 @@ import {
   resolveUpdateEnvironment,
   resolveUpdateMode,
 } from "./domain/services/updateCapability";
-import { MODEL } from "./domain/services/modelManifest";
-import { DownloadModel } from "./domain/useCases/DownloadModel";
-import { GenerateImage } from "./domain/useCases/GenerateImage";
 import { GeneratePixelArt } from "./domain/useCases/GeneratePixelArt";
 import { GetSystemStatus } from "./domain/useCases/GetSystemStatus";
 import { registerDomainIpc } from "./ipc";
@@ -219,24 +215,11 @@ if (!gotLock) {
 
     const userData = app.getPath("userData");
     const fake = process.env.PICME_FAKE_BACKEND === "1";
-    const modelPath = join(
-      userData,
-      "models",
-      "checkpoints",
-      MODEL.fileName,
-    );
     const binaryResolver = new BinaryResolver();
     const hardwareProbe = new HardwareProbe();
     const images = new ImageStore(join(userData, "images"));
     const sessions = new SessionStore(join(userData, "sessions"));
     const settings = new SettingsStore(join(userData, "settings.json"));
-    const modelDownloader = new ModelDownloader({
-      path: modelPath,
-      url: MODEL.url,
-      size: MODEL.size,
-      sha256: MODEL.sha256,
-      fileName: MODEL.fileName,
-    });
     const packRoot =
       process.env.PICME_PIXEL_PACK_DIR ??
       pixelPackDir(join(userData, "models"));
@@ -246,7 +229,6 @@ if (!gotLock) {
       : new StableDiffusionBackend({
           binaryResolver,
           hardwareProbe,
-          modelPath,
           modelDirs: [join(userData, "models"), packRoot],
           outputDir: join(userData, "server-output"),
           log,
@@ -266,59 +248,6 @@ if (!gotLock) {
         ),
       ),
     );
-    const generatePixelArt = new GeneratePixelArt({
-      backend,
-      runDgl: (script, outputDir, onProgress, signal) => {
-        if (backend instanceof StableDiffusionBackend) {
-          return backend.runDgl(script, outputDir, onProgress, signal);
-        }
-        const png = Buffer.from(FAKE_PNG_BASE64, "base64");
-        return Promise.resolve({
-          frames: [png, png],
-          elapsedMs: 50,
-        });
-      },
-      images,
-      models: {
-        weights: modelPath,
-        motion: packPaths.motion,
-        lora: packPaths.lora,
-        sdxl: packPaths.sdxl,
-        xlLora: packPaths.xlLora,
-        clipVision: packPaths.clipVision,
-        ipAdapter: packPaths.ipAdapter,
-        control: packPaths.control,
-        posesDir: packPaths.poses,
-      },
-      outputRoot: join(userData, "server-output"),
-    });
-
-    const getSystemStatus = new GetSystemStatus({
-      binaryResolver,
-      hardwareProbe,
-      modelDownloader,
-      fake,
-    });
-    const downloadModel = new DownloadModel(modelDownloader);
-    const generateImage = new GenerateImage({ backend, images });
-
-    const systemController = new SystemController({
-      getSystemStatus,
-      images,
-    });
-    const modelController = new ModelController({
-      downloadModel,
-      send: emit,
-    });
-    const generationController = new GenerationController({
-      generateImage,
-      send: emit,
-    });
-    const sessionController = new SessionController({
-      sessions,
-      images,
-    });
-    const settingsController = new SettingsController(settings);
     const pixelPack: PixelPack = fake
       ? {
           status: async () => ({
@@ -331,6 +260,45 @@ if (!gotLock) {
           download: async () => undefined,
         }
       : pack;
+    const generatePixelArt = new GeneratePixelArt({
+      runDgl: (script, outputDir, onProgress, signal) => {
+        if (backend instanceof StableDiffusionBackend) {
+          return backend.runDgl(script, outputDir, onProgress, signal);
+        }
+        const png = Buffer.from(FAKE_PNG_BASE64, "base64");
+        return Promise.resolve({
+          frames: [png],
+          elapsedMs: 50,
+        });
+      },
+      images,
+      models: {
+        weights: packPaths.sdxl,
+        lora: packPaths.xlLora,
+      },
+      outputRoot: join(userData, "server-output"),
+    });
+
+    const getSystemStatus = new GetSystemStatus({
+      binaryResolver,
+      hardwareProbe,
+      pack: pixelPack,
+      fake,
+    });
+
+    const systemController = new SystemController({
+      getSystemStatus,
+      images,
+    });
+    const modelController = new ModelController({
+      pack: pixelPack,
+      send: emit,
+    });
+    const sessionController = new SessionController({
+      sessions,
+      images,
+    });
+    const settingsController = new SettingsController(settings);
     const pixelController = new PixelController({
       generatePixelArt,
       pack: pixelPack,
@@ -340,7 +308,6 @@ if (!gotLock) {
     registerDomainIpc({
       system: systemController,
       model: modelController,
-      generation: generationController,
       sessions: sessionController,
       settings: settingsController,
       updates: updateController,

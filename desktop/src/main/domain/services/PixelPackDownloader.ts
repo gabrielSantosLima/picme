@@ -15,6 +15,14 @@ export type PixelPackDeps = {
   downloader: ModelDownloader;
 };
 
+export type PixelPackSource = {
+  status: () => Promise<PixelPackStatus>;
+  download: (
+    onProgress: (status: PixelPackStatus) => void,
+    signal: AbortSignal,
+  ) => Promise<void>;
+};
+
 export class PixelPackDownloader {
   private cached: PixelPackStatus | null = null;
 

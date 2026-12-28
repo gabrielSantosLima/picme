@@ -1,7 +1,4 @@
-import type {
-  Backend,
-  GenerationParams,
-} from "../../../shared/types";
+import type { Backend } from "../../../shared/types";
 
 export type BackendProgress = {
   stage: string;
@@ -9,12 +6,6 @@ export type BackendProgress = {
   totalSteps: number | null;
   elapsedMs: number;
   preview?: string;
-};
-
-export type BackendResult = {
-  png: Buffer;
-  seed: number;
-  elapsedMs: number;
 };
 
 export type BackendStatus = {
@@ -25,11 +16,6 @@ export type BackendStatus = {
 
 export type ImageBackend = {
   start: () => Promise<void>;
-  generate: (
-    params: GenerationParams,
-    onProgress: (progress: BackendProgress) => void,
-    signal: AbortSignal,
-  ) => Promise<BackendResult>;
   cancel: () => Promise<void>;
   stop: () => Promise<void>;
   status: () => BackendStatus;

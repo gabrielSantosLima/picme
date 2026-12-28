@@ -27,7 +27,7 @@ import {
   upscaleNearest,
   validateFrames,
 } from "./postprocess";
-import { RECIPES } from "./recipes";
+import { PIXEL_ART_RECIPE } from "./recipes";
 
 function image(
   width: number,
@@ -179,9 +179,9 @@ describe("metrics", () => {
   it("flags palette, transparency and seam warnings", () => {
     const frame = image(4, 4, (x, y) => [RED, GREEN, BLUE][(x + y) % 3]);
     const validation = validateFrames([frame], {
-      ...RECIPES.character,
+      ...PIXEL_ART_RECIPE,
       postprocess: {
-        ...RECIPES.character.postprocess,
+        ...PIXEL_ART_RECIPE.postprocess,
         palette: { size: 2, mode: "adaptive" },
       },
     });
@@ -198,7 +198,7 @@ describe("metrics", () => {
     const large = image(8, 8, (x, y) =>
       x >= 1 && x <= 6 && y >= 1 && y <= 6 ? RED : CLEAR,
     );
-    const validation = validateFrames([small, large], RECIPES.character);
+    const validation = validateFrames([small, large], PIXEL_ART_RECIPE);
     expect(validation.bboxStability).toBeLessThan(0.8);
     expect(validation.warnings).toContain("bbox");
   });
@@ -209,7 +209,7 @@ describe("metrics", () => {
     );
     const validation = validateFrames(
       [first, second],
-      RECIPES.character,
+      PIXEL_ART_RECIPE,
     );
     expect(validation.bboxStability).toBe(1);
     expect(validation.frames[0].frameCount).toBe(2);
@@ -254,7 +254,18 @@ describe("scene and tile helpers", () => {
     const source = image(512, 512, (x, y) =>
       (x >> 4) % 2 === (y >> 4) % 2 ? RED : GREEN,
     );
-    const out = postProcess(source, RECIPES.scene);
+    const out = postProcess(source, {
+      ...PIXEL_ART_RECIPE,
+      generation: { ...PIXEL_ART_RECIPE.generation, upscale: "2x" },
+      postprocess: {
+        ...PIXEL_ART_RECIPE.postprocess,
+        grid: { width: 192, height: 128 },
+        palette: { size: 32, mode: "adaptive" },
+        background: "keep",
+        outline: false,
+        dither: "ordered",
+      },
+    });
     expect(out.width).toBe(384);
     expect(out.height).toBe(256);
     expect(countColors(out)).toBeLessThanOrEqual(32);
@@ -262,7 +273,17 @@ describe("scene and tile helpers", () => {
 
   it("exports a seamless tile", () => {
     const source = image(256, 256, (x) => (x < 128 ? RED : GREEN));
-    const out = postProcess(source, RECIPES.tile);
+    const out = postProcess(source, {
+      ...PIXEL_ART_RECIPE,
+      postprocess: {
+        ...PIXEL_ART_RECIPE.postprocess,
+        grid: { width: 32, height: 32 },
+        downscale: "majority",
+        background: "seamless",
+        outline: false,
+        dither: "none",
+      },
+    });
     expect(out.width).toBe(32);
     expect(out.height).toBe(32);
     expect(seamScore(out)).toBeLessThan(5);
@@ -307,7 +328,7 @@ describe("postProcess", () => {
     const source = image(256, 256, (x, y) =>
       (x >> 4) % 2 === (y >> 4) % 2 ? RED : GREEN,
     );
-    const out = postProcess(source, RECIPES.item);
+    const out = postProcess(source, PIXEL_ART_RECIPE);
     expect(out.width).toBe(64);
     expect(out.height).toBe(64);
     expect(countColors(out)).toBeLessThanOrEqual(16);
@@ -317,9 +338,9 @@ describe("postProcess", () => {
     const red = image(8, 8, (x) => [x * 16, 0, 0, 255] as const);
     const blue = image(8, 8, (x) => [0, 0, x * 16, 255] as const);
     const recipe = {
-      ...RECIPES.character,
+      ...PIXEL_ART_RECIPE,
       postprocess: {
-        ...RECIPES.character.postprocess,
+        ...PIXEL_ART_RECIPE.postprocess,
         outline: false,
         palette: { size: 4, mode: "shared" as const },
         grid: { width: 8, height: 8 },

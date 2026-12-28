@@ -1,7 +1,5 @@
 export type Channel = "development" | "beta" | "production";
 
-import type { AssetType } from "./pixelart/recipes";
-
 
 export type AppInfo = {
   name: string;
@@ -84,7 +82,6 @@ export type GeneratedImage = {
   height: number;
   seed: number;
   params: GenerationParams;
-  assetType?: AssetType;
   elapsedMs: number;
   createdAt: number;
 };
@@ -97,7 +94,6 @@ export type SessionMessage = {
   jobId?: string;
   image?: GeneratedImage;
   images?: GeneratedImage[];
-  assetType?: AssetType;
   warnings?: string[];
   mode?: string;
   params?: GenerationParams;
@@ -141,11 +137,6 @@ export type GenerationError = {
   cancelled: boolean;
 };
 
-export type GenerationDone = {
-  jobId: string;
-  image: GeneratedImage;
-};
-
 export type ModelProgress = {
   state: "downloading" | "verifying" | "ready" | "cancelled" | "error";
   downloaded: number;
@@ -182,10 +173,6 @@ export type UpdateStatus = {
   releaseUrl: string;
 };
 
-export type PixelGenerationParams = GenerationParams & {
-  assetType: AssetType;
-};
-
 export type PixelResult = {
   mode: string;
   images: GeneratedImage[];
@@ -208,12 +195,6 @@ export type PicmeApi = {
   getSystemStatus: () => Promise<SystemStatus>;
   downloadModel: () => Promise<void>;
   cancelModelDownload: () => Promise<void>;
-  startGeneration: (
-    params: GenerationParams,
-    jobId: string,
-    sessionId: string,
-  ) => Promise<{ jobId: string }>;
-  cancelGeneration: () => Promise<void>;
   listSessions: () => Promise<SessionSummary[]>;
   createSession: () => Promise<Session>;
   loadSession: (id: string) => Promise<Session | null>;
@@ -241,7 +222,7 @@ export type PicmeApi = {
   downloadUpdate: () => Promise<UpdateStatus>;
   installUpdate: () => Promise<void>;
   startPixelGeneration: (
-    params: PixelGenerationParams,
+    params: GenerationParams,
     jobId: string,
     sessionId: string,
   ) => Promise<{ jobId: string }>;
@@ -250,13 +231,6 @@ export type PicmeApi = {
   downloadPixelPack: () => Promise<void>;
   cancelPixelPack: () => Promise<void>;
   onModelProgress: (callback: (progress: ModelProgress) => void) => () => void;
-  onGenerationProgress: (
-    callback: (progress: GenerationProgress) => void,
-  ) => () => void;
-  onGenerationDone: (callback: (payload: GenerationDone) => void) => () => void;
-  onGenerationError: (
-    callback: (error: GenerationError) => void,
-  ) => () => void;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
   onPixelProgress: (
     callback: (progress: GenerationProgress) => void,

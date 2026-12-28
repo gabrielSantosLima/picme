@@ -3,8 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { buildDglScript } from "./dgl";
-import { RECIPES } from "./recipes";
+import { buildSdxlStillScript } from "./dgl";
 
 const binary = join(
   process.cwd(),
@@ -35,47 +34,23 @@ function compile(script: string): string {
 }
 
 describe.skipIf(!existsSync(binary))("DGL compiler", () => {
-  it("accepts the full character program", () => {
-    const { script } = buildDglScript({
-      recipe: RECIPES.character,
-      prompt: "a knight walking",
+  it("accepts the SDXL still program", () => {
+    const script = buildSdxlStillScript({
+      prompt: "a knight, pixel art, pixel",
       negativePrompt: "",
       seed: 42,
+      width: 1024,
+      height: 1024,
+      steps: 20,
+      cfgScale: 7,
+      sampler: "euler_a",
       models: {
-        weights:
-          "C:/Users/limag/AppData/Roaming/PicMe-dev/models/checkpoints/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
-        motion: "C:/models/mm_sd15_v3.safetensors",
-        lora: "C:/models/v3_sd15_adapter.ckpt",
-        clipVision: "C:/models/clip_vision_h.safetensors",
-        ipAdapter: "C:/models/ip-adapter_sd15.safetensors",
-        control: "C:/models/control_openpose.safetensors",
-      },
-      inputs: {
-        reference: "C:/input/reference.png",
-        posesDir: "C:/input/walk",
+        weights: "C:/models/pixelartdiffusionxl_spriteShaper.safetensors",
+        lora: "C:/models/pixel-art-xl.safetensors",
       },
       outputDir: dir,
-      includeVideo: true,
     });
-    expect(compile(script as string)).toContain(
-      "DGL syntax and types are valid",
-    );
-  });
-
-  it("accepts the seamless tile program", () => {
-    const { script } = buildDglScript({
-      recipe: RECIPES.tile,
-      prompt: "stone floor",
-      negativePrompt: "",
-      seed: 7,
-      models: {
-        weights: "C:/models/sd15.gguf",
-        lora: "C:/models/pixel-art.safetensors",
-      },
-      inputs: {},
-      outputDir: dir,
-    });
-    expect(compile(script as string)).toContain(
+    expect(compile(script)).toContain(
       "DGL syntax and types are valid",
     );
   });

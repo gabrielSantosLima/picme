@@ -53,15 +53,6 @@ export class SdServerClient {
     return response.json();
   }
 
-  async submit(body: unknown): Promise<{ id: string }> {
-    const response = await this.request("/sdcpp/v1/img_gen", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return (await response.json()) as { id: string };
-  }
-
   async submitDgl(source: string): Promise<{ id: string }> {
     const response = await this.request("/sdcpp/v1/dgl/jobs", {
       method: "POST",

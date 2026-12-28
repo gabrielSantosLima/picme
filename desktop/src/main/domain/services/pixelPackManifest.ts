@@ -1,14 +1,7 @@
 import { join } from "node:path";
 
 export type PixelPackItem = {
-  id:
-    | "lora"
-    | "motion"
-    | "clipVision"
-    | "ipAdapter"
-    | "control"
-    | "sdxl"
-    | "xlLora";
+  id: "sdxl" | "xlLora";
   fileName: string;
   url: string;
   size: number;
@@ -43,18 +36,11 @@ export function pixelPackDir(modelsDir: string): string {
   return join(modelsDir, "pixel");
 }
 
-export function pixelPackPaths(root: string): Record<
-  PixelPackItem["id"] | "poses",
-  string
-> {
+export function pixelPackPaths(
+  root: string,
+): Record<PixelPackItem["id"], string> {
   return {
     sdxl: join(root, "pixelartdiffusionxl_spriteShaper.safetensors"),
     xlLora: join(root, "pixel-art-xl.safetensors"),
-    lora: join(root, "pixel_f2_sd15.safetensors"),
-    motion: join(root, "mm_sd15_v3.safetensors"),
-    clipVision: join(root, "clip_vision_h.safetensors"),
-    ipAdapter: join(root, "ip-adapter_sd15.safetensors"),
-    control: join(root, "control_openpose.safetensors"),
-    poses: join(root, "poses", "walk"),
   };
 }

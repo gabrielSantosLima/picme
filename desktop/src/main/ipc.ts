@@ -1,11 +1,9 @@
 import { clipboard, ipcMain } from "electron";
 import type {
   AppSettings,
-  GenerationParams,
   ImageSaveRequest,
   Session,
 } from "../shared/types";
-import type { GenerationController } from "./controllers/GenerationController";
 import type { ModelController } from "./controllers/ModelController";
 import type { PixelController } from "./controllers/PixelController";
 import type { SessionController } from "./controllers/SessionController";
@@ -16,7 +14,6 @@ import type { UpdateController } from "./controllers/UpdateController";
 export function registerDomainIpc(deps: {
   system: SystemController;
   model: ModelController;
-  generation: GenerationController;
   sessions: SessionController;
   settings: SettingsController;
   updates: UpdateController;
@@ -25,16 +22,6 @@ export function registerDomainIpc(deps: {
   ipcMain.handle("system:status", () => deps.system.status());
   ipcMain.handle("model:download", () => deps.model.download());
   ipcMain.handle("model:cancel", () => deps.model.cancel());
-  ipcMain.handle(
-    "generation:start",
-    (
-      _event,
-      params: GenerationParams,
-      jobId: string,
-      sessionId: string,
-    ) => deps.generation.start(params, jobId, sessionId),
-  );
-  ipcMain.handle("generation:cancel", () => deps.generation.cancel());
   ipcMain.handle("image:save", (_event, request: ImageSaveRequest) =>
     deps.system.saveImage(request),
   );

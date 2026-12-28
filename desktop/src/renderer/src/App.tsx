@@ -4,11 +4,8 @@ import type {
   GeneratedImage,
   GenerationParams,
   ModelProgress,
-  PixelGenerationParams,
   PixelPackStatus,
 } from "@shared/types";
-import type { AssetType } from "@shared/pixelart/recipes";
-import { inferAssetType } from "@shared/pixelart/heuristic";
 import { ChatTranscript } from "./components/chat/ChatTranscript";
 import { Composer } from "./components/chat/Composer";
 import { EmptyState } from "./components/chat/EmptyState";
@@ -29,9 +26,6 @@ export default function App() {
   const [modelProgress, setModelProgress] =
     useState<ModelProgress | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [assetType, setAssetType] = useState<
-    AssetType | "none" | "auto"
-  >("none");
   const [packStatus, setPackStatus] = useState<PixelPackStatus | null>(
     null,
   );
@@ -54,9 +48,6 @@ export default function App() {
     (state) => state.deleteSession,
   );
   const addUser = useChatStore((state) => state.addUser);
-  const addGeneration = useChatStore(
-    (state) => state.addGeneration,
-  );
   const addPixelGeneration = useChatStore(
     (state) => state.addPixelGeneration,
   );
@@ -140,60 +131,12 @@ export default function App() {
       }
     });
 
-    const offProgress = window.picme.onGenerationProgress((progress) => {
-      useChatStore
-        .getState()
-        .updateProgress(progress.jobId, progress);
-    });
-
-    const offDone = window.picme.onGenerationDone(({ jobId, image }) => {
-      useChatStore.getState().finishGeneration(jobId, image);
-      setGenerating(false);
-    });
-
-    const offError = window.picme.onGenerationError((error) => {
-      const locale = useUiStore.getState().locale;
-      useChatStore.getState().failGeneration(
-        error.jobId,
-        error.cancelled
-          ? translate(locale, "chat.cancelled")
-          : error.message,
-        error.cancelled,
-      );
-      setGenerating(false);
-    });
-
     return () => {
       offModel();
-      offProgress();
-      offDone();
-      offError();
     };
   }, [refresh, setStatus]);
 
-  const runGeneration = async (params: GenerationParams) => {
-    if (generating || !activeSessionId) return;
-    const jobId = crypto.randomUUID();
-    addGeneration(jobId, t("chat.generating"), params);
-    setGenerating(true);
-
-    try {
-      await window.picme.startGeneration(
-        params,
-        jobId,
-        activeSessionId,
-      );
-    } catch (error) {
-      useChatStore.getState().failGeneration(
-        jobId,
-        error instanceof Error ? error.message : String(error),
-        false,
-      );
-      setGenerating(false);
-    }
-  };
-
-  const runPixelGeneration = async (params: PixelGenerationParams) => {
+  const runPixelGeneration = async (params: GenerationParams) => {
     if (generating || !activeSessionId) return;
     const jobId = crypto.randomUUID();
     addPixelGeneration(jobId, t("chat.generating"), params);
@@ -215,41 +158,20 @@ export default function App() {
     }
   };
 
-  const handleAssetTypeChange = (
-    type: AssetType | "none" | "auto",
-  ) => {
-    setAssetType(type);
-    if (type === "scene") {
-      setOptions({ width: 768, height: 512 });
-    } else {
-      setOptions({ width: 512, height: 512 });
-    }
-  };
-
   const handleSend = () => {
     const text = draft.trim();
     if (!text || generating || !activeSessionId) return;
-    const resolved =
-      assetType === "auto"
-        ? (inferAssetType(text) ?? "none")
-        : assetType;
     addUser(text);
-    if (resolved === "none") {
-      void runGeneration({ ...options, prompt: text });
-    } else {
-      void runPixelGeneration({
-        ...options,
-        ...(resolved === "scene"
-          ? { width: 768, height: 512 }
-          : {}),
-        prompt: text,
-        assetType: resolved,
-      });
-    }
+    void runPixelGeneration({
+      ...options,
+      width: 1024,
+      height: 1024,
+      prompt: text,
+    });
   };
 
   const handleCancel = () => {
-    void window.picme.cancelGeneration();
+    void window.picme.cancelPixelGeneration();
   };
 
   const handleDownload = (image: GeneratedImage) => {
@@ -261,15 +183,7 @@ export default function App() {
 
   const handleRegenerate = (image: GeneratedImage) => {
     if (generating) return;
-    if (image.assetType) {
-      void runPixelGeneration({
-        ...image.params,
-        seed: -1,
-        assetType: image.assetType,
-      });
-      return;
-    }
-    void runGeneration({ ...image.params, seed: -1 });
+    void runPixelGeneration({ ...image.params, seed: -1 });
   };
 
   const handleCopySeed = (image: GeneratedImage) =>
@@ -284,7 +198,7 @@ export default function App() {
 
   const handleRetry = (message: ChatMessage) => {
     if (!message.params || generating) return;
-    void runGeneration(message.params);
+    void runPixelGeneration(message.params);
   };
 
   const handleDeleteSession = (id: string) => {
@@ -376,8 +290,6 @@ export default function App() {
               options={options}
               onOptionsChange={setOptions}
               onResetOptions={resetOptions}
-              assetType={assetType}
-              onAssetTypeChange={handleAssetTypeChange}
               packStatus={packStatus}
               onDownloadPack={() => void window.picme.downloadPixelPack()}
             />

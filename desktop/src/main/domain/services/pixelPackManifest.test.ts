@@ -28,11 +28,6 @@ describe("pixel pack manifest", () => {
       true,
     );
     expect(paths.xlLora.endsWith("pixel-art-xl.safetensors")).toBe(true);
-    expect(paths.lora.endsWith("pixel_f2_sd15.safetensors")).toBe(
-      true,
-    );
-    expect(paths.motion).toContain("pixel");
-    expect(paths.motion.endsWith("mm_sd15_v3.safetensors")).toBe(true);
-    expect(paths.poses).toContain("poses");
+    expect(Object.keys(paths).sort()).toEqual(["sdxl", "xlLora"]);
   });
 });

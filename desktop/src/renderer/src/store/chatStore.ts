@@ -1,8 +1,6 @@
 import type {
-  GeneratedImage,
   GenerationParams,
   GenerationProgress,
-  PixelGenerationParams,
   PixelResult,
   Session,
   SessionMessage,
@@ -30,23 +28,14 @@ type ChatState = {
   newChat: () => Promise<void>;
   setDraft: (draft: string) => void;
   addUser: (text: string) => string;
-  addGeneration: (
+  addPixelGeneration: (
     jobId: string,
     text: string,
     params: GenerationParams,
   ) => string;
-  addPixelGeneration: (
-    jobId: string,
-    text: string,
-    params: PixelGenerationParams,
-  ) => string;
   updateProgress: (
     jobId: string,
     progress: GenerationProgress,
-  ) => void;
-  finishGeneration: (
-    jobId: string,
-    image: GeneratedImage,
   ) => void;
   finishPixel: (jobId: string, result: PixelResult) => void;
   failGeneration: (
@@ -294,7 +283,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       return id;
     },
 
-    addGeneration: (jobId, text, params) => {
+    addPixelGeneration: (jobId, text, params) => {
       const id = messageId();
       set((state) => ({
         messages: [
@@ -313,50 +302,12 @@ export const useChatStore = create<ChatState>((set, get) => {
       return id;
     },
 
-    addPixelGeneration: (jobId, text, params) => {
-      const id = messageId();
-      const { assetType, ...generation } = params;
-      set((state) => ({
-        messages: [
-          ...state.messages,
-          {
-            id,
-            role: "assistant",
-            kind: "generation",
-            text,
-            jobId,
-            assetType,
-            params: generation,
-          },
-        ],
-      }));
-      void enqueueSave();
-      return id;
-    },
-
     updateProgress: (jobId, progress) => {
       set((state) => ({
         messages: state.messages.map((message) =>
           message.jobId === jobId ? { ...message, progress } : message,
         ),
       }));
-    },
-
-    finishGeneration: (jobId, image) => {
-      set((state) => ({
-        messages: state.messages.map((message) =>
-          message.jobId === jobId
-            ? {
-                ...message,
-                kind: "generation",
-                image,
-                progress: undefined,
-                text: "",
-              }
-            : message,
-        ),
-      }));
-      void enqueueSave();
     },
 
     finishPixel: (jobId, result) => {

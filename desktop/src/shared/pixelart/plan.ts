@@ -1,56 +1,43 @@
 import {
-  buildDglScript,
-  type DglInputPaths,
-  type DglMode,
+  buildSdxlStillScript,
   type DglModelPaths,
 } from "./dgl";
 import {
-  resolveRecipe,
-  type AssetType,
+  PIXEL_ART_RECIPE,
   type PixelArtRecipe,
 } from "./recipes";
 
-export type PixelAssetOverrides = {
-  width?: number;
-  height?: number;
+export type PixelArtOverrides = {
   steps?: number;
-  frames?: number;
-  seed?: number;
+  cfg?: number;
+  sampler?: string;
 };
 
-export type PixelAssetRequest = {
-  type: AssetType;
+export type PixelArtPlanRequest = {
   prompt: string;
   negativePrompt?: string;
   seed: number;
   models: DglModelPaths;
-  inputs?: DglInputPaths;
   outputDir: string;
-  includeVideo?: boolean;
-  overrides?: PixelAssetOverrides;
+  overrides?: PixelArtOverrides;
 };
 
-export type PixelAssetPlan = {
+export type PixelArtPlan = {
   recipe: PixelArtRecipe;
-  mode: DglMode;
-  script: string | null;
+  mode: "sdxl";
+  script: string;
   prompt: string;
   dglPrompt: string;
   negativePrompt: string;
   seed: number;
   width: number;
   height: number;
-  frames: number;
-  fps: number;
 };
 
 export const PIXEL_STYLE_TRIGGER = "pixel";
 
 const STYLE_NEGATIVE =
   "photo, 3d render, blurry, antialiasing, smooth gradient, watermark, text";
-const SUBJECT_NEGATIVE =
-  "scenery, landscape, floor, shadow, border, frame";
-const SEAMLESS_NEGATIVE = "visible seams, border, frame, vignette";
 
 function joinUnique(parts: string[]): string {
   const seen = new Set<string>();
@@ -68,51 +55,48 @@ function joinUnique(parts: string[]): string {
   return tokens.join(", ");
 }
 
-export function planPixelAsset(
-  request: PixelAssetRequest,
-): PixelAssetPlan {
-  const base = resolveRecipe(request.type);
+export function planPixelArt(
+  request: PixelArtPlanRequest,
+): PixelArtPlan {
+  const base = PIXEL_ART_RECIPE;
   const overrides = request.overrides ?? {};
   const recipe: PixelArtRecipe = {
     ...base,
     generation: {
       ...base.generation,
-      width: positive(overrides.width, base.generation.width),
-      height: positive(overrides.height, base.generation.height),
-      steps: positive(overrides.steps, base.generation.steps),
-      frames:
-        base.engine === "sdxl"
-          ? 1
-          : positive(overrides.frames, base.generation.frames),
+      steps: positive(overrides.steps, base.generation.steps, true),
+      cfg: positive(overrides.cfg, base.generation.cfg, false),
+      sampler: overrides.sampler?.trim() || base.generation.sampler,
     },
   };
 
   const seed = Number.isFinite(request.seed)
     ? Math.trunc(request.seed)
     : -1;
-  const prompt = buildPrompt(recipe, request.prompt);
+  const prompt = buildPrompt(request.prompt);
   const negativePrompt = buildNegativePrompt(
-    recipe,
     request.negativePrompt ?? "",
   );
   const dglPrompt = request.models.lora
     ? `${prompt}, ${PIXEL_STYLE_TRIGGER}`
     : prompt;
 
-  const { mode, script } = buildDglScript({
-    recipe,
+  const script = buildSdxlStillScript({
     prompt: dglPrompt,
     negativePrompt,
     seed,
+    width: recipe.generation.width,
+    height: recipe.generation.height,
+    steps: recipe.generation.steps,
+    cfgScale: recipe.generation.cfg,
+    sampler: recipe.generation.sampler,
     models: request.models,
-    inputs: request.inputs ?? {},
     outputDir: request.outputDir,
-    includeVideo: request.includeVideo ?? recipe.generation.frames > 1,
   });
 
   return {
     recipe,
-    mode,
+    mode: "sdxl",
     script,
     prompt,
     dglPrompt,
@@ -120,60 +104,25 @@ export function planPixelAsset(
     seed,
     width: recipe.generation.width,
     height: recipe.generation.height,
-    frames: recipe.generation.frames,
-    fps: recipe.generation.fps,
   };
 }
 
-function positive(value: number | undefined, fallback: number): number {
+function positive(
+  value: number | undefined,
+  fallback: number,
+  truncate: boolean,
+): number {
   if (value === undefined) return fallback;
   if (!Number.isFinite(value) || value <= 0) return fallback;
-  return Math.trunc(value);
+  return truncate ? Math.trunc(value) : value;
 }
 
-export function buildPrompt(
-  recipe: PixelArtRecipe,
-  prompt: string,
-): string {
+export function buildPrompt(prompt: string): string {
   const parts = [prompt.trim()];
   if (!/pixel[\s-]?art/i.test(parts[0])) parts.push("pixel art");
-
-  if (recipe.assetType === "character") {
-    parts.push("game sprite", "full body", "centered");
-  }
-  if (recipe.assetType === "creature") {
-    parts.push("game sprite", "full body", "centered");
-  }
-  if (recipe.assetType === "item") {
-    parts.push("game item", "single object", "centered", "full object visible");
-  }
-  if (recipe.assetType === "effect") {
-    parts.push("game effect sprite", "centered");
-  }
-  if (recipe.assetType === "ui") {
-    parts.push("game ui icon", "centered");
-  }
-
-  if (recipe.postprocess.background === "transparent") {
-    parts.push("isolated on a plain solid magenta background", "no scenery");
-  }
-  if (recipe.postprocess.background === "seamless") {
-    parts.push("seamless tile", "tileable");
-  }
-
   return joinUnique(parts);
 }
 
-export function buildNegativePrompt(
-  recipe: PixelArtRecipe,
-  negative: string,
-): string {
-  const parts = [negative.trim(), STYLE_NEGATIVE];
-  if (recipe.postprocess.background === "transparent") {
-    parts.push(SUBJECT_NEGATIVE);
-  }
-  if (recipe.postprocess.background === "seamless") {
-    parts.push(SEAMLESS_NEGATIVE);
-  }
-  return joinUnique(parts);
+export function buildNegativePrompt(negative: string): string {
+  return joinUnique([negative.trim(), STYLE_NEGATIVE]);
 }

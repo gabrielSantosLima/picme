@@ -3,22 +3,16 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:net";
-import type {
-  Backend,
-  GenerationParams,
-} from "../../../shared/types";
+import type { Backend } from "../../../shared/types";
 import { BinaryResolver } from "./BinaryResolver";
 import { HardwareProbe } from "./HardwareProbe";
 import { SdServerClient } from "./SdServerClient";
 import { DglRunner, type DglRunResult } from "./DglRunner";
 import {
   BinaryMissingError,
-  CancelledError,
-  SdHttpError,
 } from "./errors";
 import type {
   BackendProgress,
-  BackendResult,
   BackendStatus,
   ImageBackend,
 } from "./ImageBackend";
@@ -58,18 +52,14 @@ export class StableDiffusionBackend implements ImageBackend {
   private apiKey: string | null = null;
   private backend: Backend = "cpu";
   private backendDevice = "cpu";
-  private previewMode: "none" | "proj" | "tae" | "vae" = "none";
   private running = false;
   private stopping = false;
-  private activeJobId: string | null = null;
-  private lastPreviewAt = 0;
   private readonly logs: string[] = [];
 
   constructor(
     private readonly options: {
       binaryResolver: BinaryResolver;
       hardwareProbe: HardwareProbe;
-      modelPath: string;
       modelDirs?: string[];
       outputDir: string;
       log: Logger;
@@ -98,8 +88,6 @@ export class StableDiffusionBackend implements ImageBackend {
     await mkdir(this.options.outputDir, { recursive: true });
 
     const args = [
-      "-m",
-      this.options.modelPath,
       "--listen-ip",
       "127.0.0.1",
       "--listen-port",
@@ -176,14 +164,8 @@ export class StableDiffusionBackend implements ImageBackend {
         );
       }
       try {
-        const capabilities = (await this.client?.capabilities()) as
-          | { preview_modes?: string[] }
-          | undefined;
-        const modes = capabilities?.preview_modes ?? [];
-        this.previewMode = modes.includes("proj") ? "proj" : "none";
-        this.options.log.info(
-          `sd-server is ready (preview ${this.previewMode})`,
-        );
+        await this.client?.capabilities();
+        this.options.log.info("sd-server is ready");
         return;
       } catch {
         await delay(1000);
@@ -192,108 +174,6 @@ export class StableDiffusionBackend implements ImageBackend {
     throw new Error(
       `sd-server did not become ready in time.\n${this.logs.slice(-8).join("\n")}`,
     );
-  }
-
-  private async submit(params: GenerationParams): Promise<string> {
-    const client = this.client;
-    if (!client) throw new Error("sd-server is not running.");
-
-    const body = {
-      prompt: params.prompt,
-      negative_prompt: params.negativePrompt,
-      width: params.width,
-      height: params.height,
-      seed: params.seed,
-      batch_count: 1,
-      sample_params: {
-        scheduler: "discrete",
-        sample_method: params.sampler || "euler_a",
-        sample_steps: params.steps,
-        guidance: { txt_cfg: params.cfgScale },
-      },
-      preview: this.previewMode,
-      preview_interval: 1,
-      output_format: "png",
-      embed_image_metadata: true,
-    };
-
-    const deadline = Date.now() + 180_000;
-    while (Date.now() < deadline) {
-      try {
-        const job = await client.submit(body);
-        return job.id;
-      } catch (error) {
-        if (error instanceof SdHttpError && error.status === 503) {
-          await delay(2000);
-          continue;
-        }
-        throw error;
-      }
-    }
-    throw new Error("The model is not ready on sd-server.");
-  }
-
-  async generate(
-    params: GenerationParams,
-    onProgress: (progress: BackendProgress) => void,
-    signal: AbortSignal,
-  ): Promise<BackendResult> {
-    await this.start();
-    const client = this.client;
-    if (!client) throw new Error("sd-server is not running.");
-
-    const jobId = await this.submit(params);
-    this.activeJobId = jobId;
-    this.lastPreviewAt = 0;
-    const started = Date.now();
-
-    try {
-      while (Date.now() - started < 10 * 60_000) {
-        if (signal.aborted) {
-          await this.cancel();
-          throw new CancelledError();
-        }
-
-        const job = await client.job(jobId);
-
-        if (job.status === "completed") {
-          const base64 = job.result?.images?.[0]?.b64_json;
-          if (!base64) {
-            throw new Error("sd-server returned no image.");
-          }
-          return {
-            png: Buffer.from(base64, "base64"),
-            seed: job.result?.seed ?? params.seed,
-            elapsedMs: Date.now() - started,
-          };
-        }
-        if (job.status === "failed") {
-          throw new Error(job.error?.message ?? "Generation failed.");
-        }
-        if (job.status === "cancelled") {
-          throw new CancelledError();
-        }
-
-        const now = Date.now();
-        const preview =
-          job.preview?.b64_json && now - this.lastPreviewAt > 700
-            ? `data:image/png;base64,${job.preview.b64_json}`
-            : undefined;
-        if (preview) this.lastPreviewAt = now;
-
-        onProgress({
-          stage: job.progress?.stage ?? "working",
-          step: job.progress?.completed ?? null,
-          totalSteps: job.progress?.total ?? null,
-          elapsedMs: job.progress?.elapsed_ms ?? 0,
-          ...(preview ? { preview } : {}),
-        });
-        await delay(300);
-      }
-      throw new Error("Generation timed out.");
-    } finally {
-      this.activeJobId = null;
-    }
   }
 
   async runDgl(
@@ -313,16 +193,7 @@ export class StableDiffusionBackend implements ImageBackend {
     );
   }
 
-  async cancel(): Promise<void> {
-    const jobId = this.activeJobId;
-    this.activeJobId = null;
-    if (!jobId || !this.client) return;
-    try {
-      await this.client.cancel(jobId);
-    } catch (error) {
-      this.options.log.warn("Cancel request failed", error);
-    }
-  }
+  async cancel(): Promise<void> {}
 
   async stop(): Promise<void> {
     this.stopping = true;

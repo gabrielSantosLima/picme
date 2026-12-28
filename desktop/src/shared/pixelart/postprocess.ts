@@ -837,19 +837,8 @@ export function validateFrames(
   if (metrics.some((metric) => metric.orphanPixels > 0)) {
     warnings.push("orphans");
   }
-  if (
-    (recipe.assetType === "character" ||
-      recipe.assetType === "creature") &&
-    frames.length > 1 &&
-    bboxStability < 0.8
-  ) {
+  if (frames.length > 1 && bboxStability < 0.8) {
     warnings.push("bbox");
-  }
-  if (
-    recipe.assetType === "ui" &&
-    metrics.some((metric) => metric.transparency < 0.3)
-  ) {
-    warnings.push("transparency");
   }
   if (
     recipe.postprocess.background === "seamless" &&

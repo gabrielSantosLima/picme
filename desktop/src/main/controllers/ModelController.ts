@@ -1,14 +1,15 @@
 import type { ModelProgress } from "../../shared/types";
 import { CancelledError } from "../domain/services/errors";
-import type { DownloadModel } from "../domain/useCases/DownloadModel";
+import type { PixelPackSource } from "../domain/services/PixelPackDownloader";
 import type { EventSender } from "./events";
 
 export class ModelController {
   private running = false;
+  private controller: AbortController | null = null;
 
   constructor(
     private readonly deps: {
-      downloadModel: DownloadModel;
+      pack: PixelPackSource;
       send: EventSender;
     },
   ) {}
@@ -20,42 +21,59 @@ export class ModelController {
   }
 
   private async run(): Promise<void> {
-    const { send } = this.deps;
+    const { send, pack } = this.deps;
+    const controller = new AbortController();
+    this.controller = controller;
     let last: Omit<ModelProgress, "state" | "error"> = {
       downloaded: 0,
       total: 0,
       percent: 0,
       bytesPerSecond: 0,
     };
+    let lastAt = Date.now();
+    let lastDownloaded = 0;
 
     try {
-      await this.deps.downloadModel.execute(
-        (progress) => {
-          last = progress;
-          send("model:progress", {
-            state: "downloading",
-            ...progress,
-          } satisfies ModelProgress);
-        },
-        (state) => {
-          if (state === "verifying") {
-            send("model:progress", {
-              state: "verifying",
-              ...last,
-            } satisfies ModelProgress);
-            return;
-          }
-          if (state === "ready") {
-            send("model:progress", {
-              state: "ready",
-              ...last,
-              percent: 100,
-            } satisfies ModelProgress);
-          }
-        },
-      );
+      await pack.download((status) => {
+        const now = Date.now();
+        const elapsed = Math.max(1, now - lastAt);
+        const speed =
+          status.downloaded >= lastDownloaded
+            ? ((status.downloaded - lastDownloaded) * 1000) / elapsed
+            : 0;
+        lastAt = now;
+        lastDownloaded = status.downloaded;
+        last = {
+          downloaded: status.downloaded,
+          total: status.total,
+          percent: status.percent,
+          bytesPerSecond: Math.round(speed),
+        };
+        send("model:progress", {
+          state: "downloading",
+          ...last,
+        } satisfies ModelProgress);
+      }, controller.signal);
+
+      if (controller.signal.aborted) {
+        send("model:progress", {
+          state: "cancelled",
+          ...last,
+        } satisfies ModelProgress);
+        return;
+      }
+
+      const status = await pack.status();
+      send("model:progress", {
+        state: status.state === "ready" ? "ready" : "downloading",
+        downloaded: status.downloaded,
+        total: status.total,
+        percent: status.percent,
+        bytesPerSecond: 0,
+        ...(status.error ? { error: status.error } : {}),
+      } satisfies ModelProgress);
     } catch (error) {
-      if (error instanceof CancelledError) {
+      if (error instanceof CancelledError || controller.signal.aborted) {
         send("model:progress", {
           state: "cancelled",
           ...last,
@@ -68,11 +86,12 @@ export class ModelController {
         } satisfies ModelProgress);
       }
     } finally {
+      if (this.controller === controller) this.controller = null;
       this.running = false;
     }
   }
 
   cancel(): void {
-    this.deps.downloadModel.cancel();
+    this.controller?.abort();
   }
 }

@@ -29,7 +29,6 @@ const frames = [frame([255, 0, 0]), frame([0, 255, 0])];
 
 const options = {
   baseName: "slime",
-  assetType: "character" as const,
   frames,
   fps: 8,
   encodePng,
@@ -71,7 +70,6 @@ describe("assetExport", () => {
   it("builds a tileset zip with atlas and metadata", async () => {
     const files = await buildExport("tileset", {
       ...options,
-      assetType: "tile",
       frames: [frame([0, 0, 255])],
     });
     const zip = await JSZip.loadAsync(files[0].data);

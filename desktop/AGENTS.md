@@ -49,6 +49,7 @@ npm run smoke:ui -- --fake --sessions
 npm run smoke:ui -- --fake --settings
 npm run smoke:ui -- --fake --pixel
 npm run smoke:ui -- --fake --asset=scene
+node scripts/reference-generate.mjs --reference ref.png --prompt "..." --out out.png
 npm run icons
 npm run dist
 npm run dist:beta
@@ -102,61 +103,34 @@ Run `npm run typecheck`, `npm run lint` and `npm test` after changes.
 `PICME_CHANNEL` overrides the channel. Unpackaged builds default to
 development; packaged builds read `package.json.channel`.
 
-## Pixel art (M5)
+## Pixel art
 
-- Recipes: `src/shared/pixelart/recipes.ts` defines the seven asset types
-  (character, creature, item, effect, scene, tile, ui) as plain data. Every
-  recipe uses `engine: "sdxl"`, one frame and no motion, reference or control.
-- Planning: `src/shared/pixelart/plan.ts` resolves overrides and builds the
-  SDXL still plan. It builds the per-type positive and negative prompts: no
-  duplicated `background` term, a magenta background clause only for
-  transparent recipes, framing hints for item/UI/character/creature, and the
-  `pixel` trigger only for DGL.
+- Single generation engine: SDXL `SpriteShaper` plus the `pixel-art-xl`
+  LoRA. Every chat message generates pixel art; there is no asset-type
+  classification or picker.
+- Recipe: `src/shared/pixelart/recipes.ts` defines one `PIXEL_ART_RECIPE`
+  (1024x1024, 20 steps, cfg 7, `euler_a`, LoRA `pixel-art-xl`).
+- Planning: `src/shared/pixelart/plan.ts` appends the `pixel art` term, the
+  `pixel` LoRA trigger and the style negative prompt, and forwards step, cfg
+  and sampler overrides from the composer.
 - DGL: `src/shared/pixelart/dgl.ts` emits the SDXL still program
-  (`buildSdxlStillScript`: UNet, dual CLIP, VAE `conv_scale = 0.03125`, LoRA,
-  optional circular VAE). The SD1.5 motion builder remains for legacy use.
-  Programs are compiled by the real `sd-cli --check` in a conditional test.
-- Poses: `src/shared/pixelart/poses.ts` keeps the COCO-18 OpenPose renderer and
-  the older front-view renderer, but no current recipe uses animation,
-  AnimateDiff, IP-Adapter or poses. They stay for future experiments.
-- Post-processing: `src/shared/pixelart/postprocess.ts` contains pure
-  functions for downscaling, palette extraction, ordered dithering, background
-  keying, outlines, metrics, sheet composition and recipe-driven
-  post-processing. `postProcessAll` extracts one palette for every frame of a
-  generation and applies ordered dithering when the recipe asks for it.
+  (`buildSdxlStillScript`: UNet, LoRA, text encoder, VAE
+  `conv_scale = 0.03125`). There is no SD1.5, animation, pose, reference,
+  ControlNet or IP-Adapter path.
 - Execution: `DglRunner` submits to `/sdcpp/v1/dgl/jobs`, polls, cancels and
-  reads the saved frames. `sd-server` runs with `--model-dir` so DGL can read
+  reads the saved frame. `sd-server` runs with `--model-dir` so DGL can read
   the model pack.
-- Pipeline: `GeneratePixelArt` runs the SDXL still, post-processes it with
-  `pngjs`, saves one image through `ImageStore` and adds the 3×3 atlas for
-  tiles. There is no reference still, pose pass or img_gen path in the active
-  recipes.
+- Pipeline: `GeneratePixelArt` plans the SDXL script, runs DGL, saves the
+  still through `ImageStore` and returns one image.
 - Model pack: `pixelPackManifest.ts` pins SpriteShaper (6.9 GB) and the
-  `pixel-art-xl` LoRA (trigger `pixel`, weight 0.5) as the primary engine. The
-  SD1.5 items (Pixel F2/zenafey, motion, CLIP Vision, IP-Adapter, OpenPose) stay
-  in the manifest as optional legacy. `PixelPackDownloader` reuses
-  `ModelDownloader`; the composer downloads the pack on demand.
-- Renderer: the composer asset picker selects the type (with an Auto heuristic)
-  and shows a read-only recipe summary. Pixel results are persisted as `images`
-  on the session message and shown as a frame strip.
-- Export: `src/renderer/src/export/assetExport.ts` builds the sheet, GIF, ZIP
-  and tileset with `gifenc`/`jszip`; frames are read through `image:read` and
-  written through `export:save`.
-- Validation: `validateFrames` applies per-type thresholds and returns warning
-  keys; `validatePngs` runs it on encoded frames in the main process. Warnings
-  and the fallback mode are stored on the session message and shown on the
-  result card. Transparent recipes also remove fully isolated pixels after
-  background keying, and the scene keeps ordered dithering off.
-- Scene recipes export with a crisp 2x/4x nearest upscale; tile recipes blend
-  opposing edges and save a 3x3 tileset atlas as the second image.
-- Effects, creatures and characters are stills now; the recipes no longer use
-  the fast/identity/full motion modes.
-- Both modules are unit-tested and safe to import from the renderer.
-- The M5.0 spike ran the full DGL combo on 8 GB with AnimateDiff v3 (the
-  Lightning module is rejected), IP-Adapter, OpenPose ControlNet and LoRA. See
-  `PLAN.md` section 13.7 for the findings and DGL constraints.
-- Do not add DGL scripts to the repo; `DglScriptBuilder` generates them from
-  the recipe.
+  `pixel-art-xl` LoRA as the only pixel-art models. `PixelPackDownloader`
+  reuses `ModelDownloader`; the composer downloads the pack on demand.
+- Renderer: the composer has no asset picker; results are persisted as
+  `images` on the session message and shown as an image card. The existing
+  pure post-processing helpers remain in `shared/pixelart/postprocess.ts` but
+  are not applied to the generated still.
+- Export: `src/renderer/src/export/assetExport.ts` keeps the sheet/GIF/ZIP/
+  tileset helpers for future multi-frame use; single images download as PNG.
 
 ## Updates
 

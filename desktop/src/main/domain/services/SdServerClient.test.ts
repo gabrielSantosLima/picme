@@ -25,13 +25,6 @@ async function startServer() {
       return;
     }
 
-    if (request.url === "/sdcpp/v1/img_gen") {
-      request.resume();
-      response.writeHead(202, { "content-type": "application/json" });
-      response.end(JSON.stringify({ id: "job-1", status: "queued" }));
-      return;
-    }
-
     if (request.url === "/sdcpp/v1/dgl/jobs") {
       let body = "";
       request.on("data", (chunk) => {
@@ -99,9 +92,6 @@ describe("SdServerClient", () => {
 
     const capabilities = await client.capabilities();
     expect(capabilities).toMatchObject({ model: { name: "sd15" } });
-
-    const job = await client.submit({ prompt: "test" });
-    expect(job.id).toBe("job-1");
 
     const status = await client.job("job-1");
     expect(status.status).toBe("completed");

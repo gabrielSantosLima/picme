@@ -6,7 +6,6 @@ import {
   tilesetMetadata,
   type RgbaImage,
 } from "../../../shared/pixelart/postprocess";
-import type { AssetType } from "../../../shared/pixelart/recipes";
 
 export type ExportFormat = "png" | "sheet" | "gif" | "zip" | "tileset";
 
@@ -17,7 +16,6 @@ export type ExportFile = {
 
 export type ExportOptions = {
   baseName: string;
-  assetType: AssetType;
   frames: RgbaImage[];
   fps: number;
   encodePng: (image: RgbaImage) => Promise<Uint8Array>;
@@ -27,7 +25,7 @@ export async function buildExport(
   format: ExportFormat,
   options: ExportOptions,
 ): Promise<ExportFile[]> {
-  const { baseName, frames, assetType, fps, encodePng } = options;
+  const { baseName, frames, fps, encodePng } = options;
   if (frames.length === 0) return [];
 
   if (format === "png") {
@@ -93,7 +91,6 @@ export async function buildExport(
         height: frames[0].height,
         frames: frames.length,
         fps,
-        assetType,
       },
       null,
       2,

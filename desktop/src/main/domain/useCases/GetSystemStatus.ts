@@ -1,7 +1,10 @@
-import type { SystemStatus } from "../../../shared/types";
+import type {
+  ModelStatus,
+  SystemStatus,
+} from "../../../shared/types";
 import type { BinaryResolver } from "../services/BinaryResolver";
 import type { HardwareProbe } from "../services/HardwareProbe";
-import type { ModelDownloader } from "../services/ModelDownloader";
+import type { PixelPackSource } from "../services/PixelPackDownloader";
 import { SD_COMMIT } from "../services/modelManifest";
 
 export class GetSystemStatus {
@@ -9,7 +12,7 @@ export class GetSystemStatus {
     private readonly deps: {
       binaryResolver: BinaryResolver;
       hardwareProbe: HardwareProbe;
-      modelDownloader: ModelDownloader;
+      pack: PixelPackSource;
       fake: boolean;
     },
   ) {}
@@ -30,15 +33,33 @@ export class GetSystemStatus {
       }
     }
 
-    const model = this.deps.fake
-      ? {
-          state: "ready" as const,
-          fileName: "fake-backend",
-          path: "",
-          size: 0,
-          downloaded: 0,
-        }
-      : await this.deps.modelDownloader.status();
+    let model: ModelStatus;
+    if (this.deps.fake) {
+      model = {
+        state: "ready",
+        fileName: "fake-backend",
+        path: "",
+        size: 0,
+        downloaded: 0,
+      };
+    } else {
+      const status = await this.deps.pack.status();
+      model = {
+        state:
+          status.state === "ready"
+            ? "ready"
+            : status.state === "error"
+              ? "error"
+              : status.state === "downloading"
+                ? "downloading"
+                : "missing",
+        fileName: "SDXL SpriteShaper + pixel-art-xl",
+        path: "",
+        size: status.total,
+        downloaded: status.downloaded,
+        ...(status.error ? { error: status.error } : {}),
+      };
+    }
 
     return {
       fake: this.deps.fake,

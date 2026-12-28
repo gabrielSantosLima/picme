@@ -117,8 +117,6 @@ export function ChatTranscript({
                   <div>
                     <GenerationImageCard
                       image={message.image}
-                      frames={message.images}
-                      assetType={message.assetType}
                       warnings={message.warnings}
                       mode={message.mode}
                       onDownload={onDownload}
@@ -129,15 +127,9 @@ export function ChatTranscript({
                     {message.images && message.images.length > 1 ? (
                       <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
                         <span className="shrink-0 text-[13px] text-zinc-500">
-                          {["character", "creature", "effect"].includes(
-                            message.assetType ?? "",
-                          )
-                            ? t("chat.frames", {
-                                count: message.images.length,
-                              })
-                            : t("chat.images", {
-                                count: message.images.length,
-                              })}
+                          {t("chat.images", {
+                            count: message.images.length,
+                          })}
                         </span>
                         {message.images.map((frame, index) => (
                           <button
