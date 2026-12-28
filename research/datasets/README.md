@@ -7,6 +7,6 @@ Dataset collection and curation for the research LoRA candidates.
 - `reports/` — exploration reports and contact sheets (ignored)
 - `scripts/` — collection, extraction, normalization and report scripts
 
-Sources: spriters-resource.com pages for Super Mario World, Super Metroid and
-Pokemon (SNES). Initial target: 50-100 images per game across `character`,
-`creature`, `item`, `effect`, `scene` and `tile`.
+Sources: three SNES-era pixel-art reference sources (aliases `source-a`,
+`source-b` and `source-c`). Initial target: 50-100 images per source across
+`character`, `creature`, `item`, `effect`, `scene` and `tile`.
