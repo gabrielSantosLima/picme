@@ -24,4 +24,14 @@ dist-ssr
 *.sw?
 /out
 __pycache__
+PLAN.md
 desktop/PLAN.md
+
+# Research (local/private)
+research/PLAN.md
+research/.venv
+research/datasets/raw/
+research/datasets/curated/
+research/datasets/reports/
+research/training/outputs/
+research/evaluation/results/
