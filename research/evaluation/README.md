@@ -1,6 +1,6 @@
 # Evaluation
 
-Evaluation suite and reporting for the research LoRA candidates.
+Evaluation suite and reporting for the single `source-b` LoRA candidate.
 
 - `prompts/` — frozen prompt suite per category with fixed seeds
 - `metrics/` — automated metric scripts

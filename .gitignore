@@ -31,7 +31,9 @@ desktop/PLAN.md
 research/PLAN.md
 research/.venv
 research/datasets/raw/
+research/datasets/candidates/
 research/datasets/curated/
 research/datasets/reports/
+research/datasets/curated-selection.json
 research/training/outputs/
 research/evaluation/results/

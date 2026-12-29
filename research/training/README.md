@@ -1,7 +1,7 @@
 # Training
 
-LoRA training workspace for four SDXL SpriteShaper candidates: `source-a`,
-`source-b`, `source-c` and a combined candidate.
+LoRA training workspace for a single SDXL SpriteShaper candidate based on
+`source-b`.
 
 - `configs/` — training configs
 - `scripts/` — cache, smoke-test, training and sampling scripts

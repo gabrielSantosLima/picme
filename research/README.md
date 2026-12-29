@@ -1,8 +1,7 @@
 # PicMe Research
 
-Local/private research module for training and evaluating custom SDXL pixel-art
-LoRAs based on three SNES-era pixel-art reference sources (aliases `source-a`,
-`source-b` and `source-c`).
+Local/private research module for training and evaluating a custom SDXL
+pixel-art LoRA based on a single SNES-era reference source (alias `source-b`).
 
 The working plan lives in `research/PLAN.md` and is ignored by git.
 
@@ -15,6 +14,7 @@ research/
   datasets/                # collection, curation and validation
     README.md
     raw/                   # source sheets (ignored)
+    candidates/            # extracted candidate crops (ignored)
     curated/               # approved dataset (ignored)
     reports/               # contact sheets and reports (ignored)
   training/                # configs, scripts and outputs
