@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "frozen": true,
+  "seeds": [42, 1234],
+  "negative_prompt": "photo, 3d render, blurry, antialiasing, smooth gradient, watermark, text",
+  "prompts": [
+    {
+      "id": "character-01",
+      "category": "character",
+      "prompt": "armored sci-fi hero standing upright, full body"
+    },
+    {
+      "id": "character-02",
+      "category": "character",
+      "prompt": "alien explorer walking, side view"
+    },
+    {
+      "id": "creature-01",
+      "category": "creature",
+      "prompt": "spiky green alien creature"
+    },
+    {
+      "id": "creature-02",
+      "category": "creature",
+      "prompt": "large horned beast boss"
+    },
+    {
+      "id": "item-01",
+      "category": "item",
+      "prompt": "metal door with glowing panel"
+    },
+    {
+      "id": "item-02",
+      "category": "item",
+      "prompt": "sci-fi energy capsule"
+    },
+    {
+      "id": "effect-01",
+      "category": "effect",
+      "prompt": "glowing energy ring burst"
+    },
+    {
+      "id": "effect-02",
+      "category": "effect",
+      "prompt": "diagonal plasma beam"
+    },
+    {
+      "id": "scene-01",
+      "category": "scene",
+      "prompt": "dark cave interior with glowing machinery"
+    },
+    {
+      "id": "scene-02",
+      "category": "scene",
+      "prompt": "starfield with distant planet"
+    },
+    {
+      "id": "tile-01",
+      "category": "tile",
+      "prompt": "dark metal floor tile"
+    },
+    {
+      "id": "tile-02",
+      "category": "tile",
+      "prompt": "organic purple rock tile"
+    }
+  ]
+}

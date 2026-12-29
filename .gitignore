@@ -30,6 +30,7 @@ desktop/PLAN.md
 # Research (local/private)
 research/PLAN.md
 research/.venv
+research/.cache
 research/datasets/raw/
 research/datasets/candidates/
 research/datasets/curated/
