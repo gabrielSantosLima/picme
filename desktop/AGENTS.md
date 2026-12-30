@@ -131,6 +131,13 @@ development; packaged builds read `package.json.channel`.
   are not applied to the generated still.
 - Export: `src/renderer/src/export/assetExport.ts` keeps the sheet/GIF/ZIP/
   tileset helpers for future multi-frame use; single images download as PNG.
+- Pixel post-processing (optional): composer toggle cycles off → 64×64 → 32×32
+  → 16×16 → off; state persists and starts off. When active, `plan.ts` adds
+  `plain solid magenta background`, `ImagePostProcess` applies the dominant-cell
+  pixelize pipeline from `shared/pixelart/pixelize.ts` (magenta/border key,
+  hard alpha, 16-color palette, no dithering/outline, orphan cleanup) and saves
+  the final PNG at the chosen target size. Toggle applies only to new
+  generations.
 - Research LoRA migration: `npm run migrate:lora -- --list` lists checkpoints
   under `research/training/outputs/`; pass `--checkpoint <step|path>` to select
   one, optionally `--dry-run`, `--release-tag`, `--artifact-name`, `--trigger`,
