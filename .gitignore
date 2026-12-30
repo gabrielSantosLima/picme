@@ -38,3 +38,13 @@ research/datasets/reports/
 research/datasets/curated-selection.json
 research/training/outputs/
 research/evaluation/results/
+research/training/configs/*.toml
+
+# Local preview/curation scripts (not part of the tracked pipeline)
+research/datasets/scripts/apply_captions.py
+research/datasets/scripts/build_curated.py
+research/datasets/scripts/make_candidate_sheets.py
+research/datasets/scripts/make_caption_sheets.py
+
+# Local desktop helper script
+desktop/scripts/reference-generate.mjs
