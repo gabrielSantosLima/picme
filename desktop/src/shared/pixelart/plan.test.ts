@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { PIXEL_STYLE_TRIGGER, planPixelArt } from "./plan";
+import {
+  buildPrompt,
+  PIXEL_STYLE_TRIGGER,
+  planPixelArt,
+} from "./plan";
 
 const models = {
   weights: "C:/models/pixelartdiffusionxl_spriteShaper.safetensors",
@@ -88,5 +92,32 @@ describe("planPixelArt", () => {
     expect(withoutLora.dglPrompt).not.toMatch(
       new RegExp(`, ${PIXEL_STYLE_TRIGGER}$`),
     );
+  });
+
+  it("adds the magenta background clause only when requested", () => {
+    expect(buildPrompt("slime", { magentaBackground: true })).toBe(
+      "slime, pixel art, plain solid magenta background",
+    );
+    expect(buildPrompt("slime", { magentaBackground: false })).toBe(
+      "slime, pixel art",
+    );
+
+    const active = planPixelArt({
+      prompt: "slime",
+      seed: 1,
+      models,
+      outputDir: "C:/out/job",
+      magentaBackground: true,
+    });
+    expect(active.prompt).toContain("plain solid magenta background");
+    expect(active.dglPrompt).toContain("plain solid magenta background");
+
+    const inactive = planPixelArt({
+      prompt: "slime",
+      seed: 1,
+      models,
+      outputDir: "C:/out/job",
+    });
+    expect(inactive.prompt).not.toContain("magenta");
   });
 });

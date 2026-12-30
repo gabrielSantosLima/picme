@@ -51,6 +51,9 @@ export type SystemStatus = {
   model: ModelStatus;
 };
 
+export type PixelSize = 16 | 32 | 64;
+export type PixelSizeOption = 0 | PixelSize;
+
 export type GenerationParams = {
   prompt: string;
   negativePrompt: string;
@@ -60,9 +63,15 @@ export type GenerationParams = {
   cfgScale: number;
   seed: number;
   sampler: string;
+  pixelSize?: PixelSize;
 };
 
-export type GenerationOptions = Omit<GenerationParams, "prompt">;
+export type GenerationOptions = Omit<
+  GenerationParams,
+  "prompt" | "pixelSize"
+> & {
+  pixelSize: PixelSizeOption;
+};
 
 export type GenerationProgress = {
   jobId: string;

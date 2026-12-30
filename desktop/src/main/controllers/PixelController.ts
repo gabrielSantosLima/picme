@@ -19,6 +19,9 @@ const pixelSchema = z
     cfgScale: z.number().min(1).max(20).default(7),
     seed: z.number().int().min(-1).default(-1),
     sampler: z.string().min(1).max(50).default("euler_a"),
+    pixelSize: z
+      .union([z.literal(16), z.literal(32), z.literal(64)])
+      .optional(),
   })
   .strict();
 

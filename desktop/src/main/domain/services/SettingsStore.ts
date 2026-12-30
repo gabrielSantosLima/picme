@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     cfgScale: 7,
     seed: -1,
     sampler: "euler_a",
+    pixelSize: 0,
   },
   lastSessionId: null,
 };

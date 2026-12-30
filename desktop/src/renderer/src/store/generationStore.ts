@@ -12,6 +12,7 @@ export const DEFAULT_GENERATION_OPTIONS: GenerationOptions = {
   cfgScale: 7,
   seed: -1,
   sampler: "euler_a",
+  pixelSize: 0,
 };
 
 type GenerationState = {

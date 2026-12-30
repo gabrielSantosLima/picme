@@ -23,6 +23,14 @@ const generationSchema = z
     cfgScale: z.number().min(1).max(20).optional(),
     seed: z.number().int().min(-1).optional(),
     sampler: z.string().min(1).max(50).optional(),
+    pixelSize: z
+      .union([
+        z.literal(0),
+        z.literal(16),
+        z.literal(32),
+        z.literal(64),
+      ])
+      .optional(),
   })
   .strict();
 

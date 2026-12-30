@@ -20,6 +20,7 @@ export type PixelArtPlanRequest = {
   models: DglModelPaths;
   outputDir: string;
   overrides?: PixelArtOverrides;
+  magentaBackground?: boolean;
 };
 
 export type PixelArtPlan = {
@@ -73,7 +74,9 @@ export function planPixelArt(
   const seed = Number.isFinite(request.seed)
     ? Math.trunc(request.seed)
     : -1;
-  const prompt = buildPrompt(request.prompt);
+  const prompt = buildPrompt(request.prompt, {
+    magentaBackground: request.magentaBackground,
+  });
   const negativePrompt = buildNegativePrompt(
     request.negativePrompt ?? "",
   );
@@ -117,9 +120,15 @@ function positive(
   return truncate ? Math.trunc(value) : value;
 }
 
-export function buildPrompt(prompt: string): string {
+export function buildPrompt(
+  prompt: string,
+  options: { magentaBackground?: boolean } = {},
+): string {
   const parts = [prompt.trim()];
   if (!/pixel[\s-]?art/i.test(parts[0])) parts.push("pixel art");
+  if (options.magentaBackground) {
+    parts.push("plain solid magenta background");
+  }
   return joinUnique(parts);
 }
 
