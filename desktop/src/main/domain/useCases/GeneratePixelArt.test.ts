@@ -135,6 +135,37 @@ describe("GeneratePixelArt", () => {
     expect(script).toContain(`seed = ${result.images[0].seed}`);
   });
 
+  it("post-processes to the requested pixel size and magenta prompt", async () => {
+    const { useCase, runDgl } = setup(1);
+
+    const result = await useCase.execute(
+      "session-pixel",
+      params({ prompt: "slime", pixelSize: 32 }),
+      () => undefined,
+      new AbortController().signal,
+    );
+
+    const script = runDgl.mock.calls[0][0] as string;
+    expect(script).toContain("plain solid magenta background");
+    expect(result.images[0].width).toBe(32);
+    expect(result.images[0].height).toBe(32);
+    expect(result.images[0].params.pixelSize).toBe(32);
+  });
+
+  it("keeps the raw resolution when pixel post-processing is off", async () => {
+    const { useCase, runDgl } = setup(1);
+    const result = await useCase.execute(
+      "session-raw",
+      params({ prompt: "slime" }),
+      () => undefined,
+      new AbortController().signal,
+    );
+    const script = runDgl.mock.calls[0][0] as string;
+    expect(script).not.toContain("plain solid magenta background");
+    expect(result.images[0].width).toBe(512);
+    expect(result.images[0].params.pixelSize).toBeUndefined();
+  });
+
   it("propagates DGL failures", async () => {
     const { useCase, runDgl } = setup(1);
     runDgl.mockRejectedValue(new Error("out of memory"));

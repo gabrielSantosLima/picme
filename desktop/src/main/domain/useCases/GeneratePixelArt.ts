@@ -6,11 +6,13 @@ import type {
   GeneratedImage,
   GenerationParams,
   PixelResult,
+  PixelSize,
 } from "../../../shared/types";
 import { planPixelArt } from "../../../shared/pixelart/plan";
 import type {
   BackendProgress,
 } from "../services/ImageBackend";
+import { postProcessPng } from "../services/ImagePostProcess";
 import type { ImageStore } from "../services/ImageStore";
 
 export type PixelArtModels = {
@@ -64,6 +66,7 @@ export class GeneratePixelArt {
         cfg: params.cfgScale,
         sampler: params.sampler,
       },
+      magentaBackground: Boolean(params.pixelSize),
     });
 
     const result = await this.deps.runDgl(
@@ -74,13 +77,17 @@ export class GeneratePixelArt {
     );
     const images: GeneratedImage[] = [];
     for (const frame of result.frames) {
+      const processed = params.pixelSize
+        ? postProcessPng(frame, params.pixelSize)
+        : frame;
       images.push(
         await this.saveFrame(
           sessionId,
-          frame,
+          processed,
           plan,
           seed,
           result.elapsedMs,
+          params.pixelSize,
         ),
       );
     }
@@ -98,6 +105,7 @@ export class GeneratePixelArt {
     plan: ReturnType<typeof planPixelArt>,
     seed: number,
     elapsedMs: number,
+    pixelSize?: PixelSize,
   ): Promise<GeneratedImage> {
     const id = randomUUID();
     const filePath = await this.deps.images.save(sessionId, id, png);
@@ -119,6 +127,7 @@ export class GeneratePixelArt {
         cfgScale: plan.recipe.generation.cfg,
         seed,
         sampler: plan.recipe.generation.sampler,
+        ...(pixelSize ? { pixelSize } : {}),
       },
       elapsedMs,
       createdAt: Date.now(),
