@@ -46,6 +46,7 @@ def dgl_script(
     seed: int,
     output_file: Path,
     lora: Path | None,
+    lora_weight: float = 0.5,
 ) -> str:
     out = str(output_file).replace("\\", "/")
     weights = str(WEIGHTS).replace("\\", "/")
@@ -77,7 +78,7 @@ def dgl_script(
         lines += [
             '    original_unet = load_unet(weights, wtype = "q8_0")',
             "    lora_adapter = load_lora(lora)",
-            "    base_unet = apply_lora(original_unet, lora_adapter, weight = 0.5)",
+            f"    base_unet = apply_lora(original_unet, lora_adapter, weight = {lora_weight})",
             "    unet = base_unet",
         ]
     else:
@@ -106,7 +107,7 @@ def dgl_script(
 
 
 class Server:
-    def __init__(self, output_dir: Path):
+    def __init__(self, output_dir: Path, model_dirs: list[Path] | None = None):
         self.port = free_port()
         self.key = "picme-eval-" + str(random.randint(100000, 999999))
         self.output_dir = output_dir
@@ -119,8 +120,10 @@ class Server:
             "--no-media-view",
             "--output-dir", str(output_dir),
             "--model-dir", str(MODEL_DIR),
-            "--log-level", "error",
         ]
+        for extra in model_dirs or []:
+            args += ["--model-dir", str(extra)]
+        args += ["--log-level", "error"]
         self.proc = subprocess.Popen(
             args,
             stdout=subprocess.DEVNULL,

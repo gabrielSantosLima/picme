@@ -168,12 +168,24 @@ def main():
         img = load_rgb(ROOT / "datasets" / row["file"])
         ref_hist.append((row["id"], histogram(img)))
 
-    variants = [v.strip() for v in args.variants.split(",") if v.strip()]
-    variant_dirs = {
-        v: RESULTS / "baseline" / v
-        for v in variants
-    }
-    variant_dirs = {k: v for k, v in variant_dirs.items() if v.exists()}
+    if args.variants == "all":
+        variant_dirs = {}
+        for base_name in ("baseline", "candidates"):
+            root = RESULTS / base_name
+            if not root.exists():
+                continue
+            for d in sorted(root.iterdir()):
+                if d.is_dir() and any(d.rglob("*.png")):
+                    variant_dirs[d.name] = d
+    else:
+        variants = [v.strip() for v in args.variants.split(",") if v.strip()]
+        variant_dirs = {}
+        for v in variants:
+            for base_name in ("baseline", "candidates"):
+                p = RESULTS / base_name / v
+                if p.exists():
+                    variant_dirs[v] = p
+                    break
 
     clip = ClipScorer(args.clip_model) if args.clip else None
     ref_clip = None
