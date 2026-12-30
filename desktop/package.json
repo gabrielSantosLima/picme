@@ -24,6 +24,7 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "migrate:lora": "node scripts/migrate-research-lora.mjs",
     "smoke:ui": "node scripts/smoke-ui.mjs"
   },
   "dependencies": {
