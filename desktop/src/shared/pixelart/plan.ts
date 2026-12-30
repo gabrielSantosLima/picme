@@ -34,7 +34,7 @@ export type PixelArtPlan = {
   height: number;
 };
 
-export const PIXEL_STYLE_TRIGGER = "pixel";
+export const PIXEL_STYLE_TRIGGER = "pixme_srcb";
 
 const STYLE_NEGATIVE =
   "photo, 3d render, blurry, antialiasing, smooth gradient, watermark, text";

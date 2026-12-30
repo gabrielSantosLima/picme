@@ -1,4 +1,4 @@
-export const PIXEL_LORA_WEIGHT = 0.5;
+export const PIXEL_LORA_WEIGHT = 1.0;
 
 export type DglModelPaths = {
   weights: string;

@@ -202,6 +202,13 @@ export function releaseDownloadUrl({
 }
 
 function defaultRunner(command, args) {
+  if (process.platform === "win32" && command === "npm") {
+    return execFileSync(
+      process.env.ComSpec ?? "cmd.exe",
+      ["/d", "/s", "/c", "npm", ...args],
+      { stdio: "inherit" },
+    );
+  }
   return execFileSync(command, args, { stdio: "inherit" });
 }
 

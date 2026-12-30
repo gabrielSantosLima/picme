@@ -19,11 +19,11 @@ export const PIXEL_PACK_ITEMS: PixelPackItem[] = [
   },
   {
     id: "xlLora",
-    fileName: "pixel-art-xl.safetensors",
-    url: "https://huggingface.co/nerijs/pixel-art-xl/resolve/main/pixel-art-xl.safetensors",
-    size: 170543052,
+    fileName: "picme-lora-source-b.safetensors",
+    url: "https://github.com/gabrielSantosLima/picme/releases/download/desktop-lora-source-b-v1/picme-lora-source-b.safetensors",
+    size: 85425644,
     sha256:
-      "4234637cb80c998f41e348e6a6cb6bc20d8d038b2b0f256b6129b3b5e353eef7",
+      "ae249fa32c5d5686f9b7a95f48b9e826bc5a8af025347faa52d2c05c15ad7ebf",
   },
 ];
 
@@ -41,6 +41,6 @@ export function pixelPackPaths(
 ): Record<PixelPackItem["id"], string> {
   return {
     sdxl: join(root, "pixelartdiffusionxl_spriteShaper.safetensors"),
-    xlLora: join(root, "pixel-art-xl.safetensors"),
+    xlLora: join(root, "picme-lora-source-b.safetensors"),
   };
 }
