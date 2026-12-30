@@ -131,6 +131,14 @@ development; packaged builds read `package.json.channel`.
   are not applied to the generated still.
 - Export: `src/renderer/src/export/assetExport.ts` keeps the sheet/GIF/ZIP/
   tileset helpers for future multi-frame use; single images download as PNG.
+- Research LoRA migration: `npm run migrate:lora -- --list` lists checkpoints
+  under `research/training/outputs/`; pass `--checkpoint <step|path>` to select
+  one, optionally `--dry-run`, `--release-tag`, `--artifact-name`, `--trigger`,
+  `--weight`, and `--upload-release`. The script updates the `xlLora` entry in
+  `pixelPackManifest.ts`, `PIXEL_STYLE_TRIGGER` in `plan.ts`, and
+  `PIXEL_LORA_WEIGHT` in `dgl.ts`, stages the artifact under
+  `research/training/outputs/exports/`, and runs desktop typecheck, lint and
+  tests unless `--skip-verify` is passed. No checkpoint is hardcoded in the app.
 
 ## Updates
 
