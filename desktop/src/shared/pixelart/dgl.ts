@@ -1,3 +1,5 @@
+export const PIXEL_LORA_WEIGHT = 0.5;
+
 export type DglModelPaths = {
   weights: string;
   lora?: string;
@@ -63,7 +65,7 @@ export function buildSdxlStillScript(
     );
     lines.push("    lora_adapter = load_lora(lora)");
     lines.push(
-      "    base_unet = apply_lora(original_unet, lora_adapter, weight = 0.5)",
+      `    base_unet = apply_lora(original_unet, lora_adapter, weight = ${PIXEL_LORA_WEIGHT})`,
     );
     lines.push("    unet = base_unet");
   } else {

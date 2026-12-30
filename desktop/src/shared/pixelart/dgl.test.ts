@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSdxlStillScript,
+  PIXEL_LORA_WEIGHT,
   type SdxlStillRequest,
 } from "./dgl";
 
@@ -32,7 +33,7 @@ describe("buildSdxlStillScript", () => {
     const source = buildSdxlStillScript(request());
     expect(source).toContain("load_lora(lora)");
     expect(source).toContain(
-      "apply_lora(original_unet, lora_adapter, weight = 0.5)",
+      `apply_lora(original_unet, lora_adapter, weight = ${PIXEL_LORA_WEIGHT})`,
     );
     expect(source).toContain("conv_scale = 0.03125");
     expect(source).toContain("image::save(out_00");

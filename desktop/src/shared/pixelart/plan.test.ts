@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planPixelArt } from "./plan";
+import { PIXEL_STYLE_TRIGGER, planPixelArt } from "./plan";
 
 const models = {
   weights: "C:/models/pixelartdiffusionxl_spriteShaper.safetensors",
@@ -24,7 +24,7 @@ describe("planPixelArt", () => {
     expect(plan.negativePrompt).toBe(
       "blurry, photo, 3d render, antialiasing, smooth gradient, watermark, text",
     );
-    expect(plan.dglPrompt).toContain("pixel");
+    expect(plan.dglPrompt).toContain(PIXEL_STYLE_TRIGGER);
     expect(plan.seed).toBe(42);
     expect(plan.width).toBe(1024);
     expect(plan.height).toBe(1024);
@@ -74,8 +74,10 @@ describe("planPixelArt", () => {
       models,
       outputDir: "C:/out/job",
     });
-    expect(withLora.dglPrompt.endsWith(", pixel")).toBe(true);
-    expect(withLora.prompt).not.toMatch(/, pixel$/);
+    expect(withLora.dglPrompt.endsWith(`, ${PIXEL_STYLE_TRIGGER}`)).toBe(true);
+    expect(withLora.prompt).not.toMatch(
+      new RegExp(`, ${PIXEL_STYLE_TRIGGER}$`),
+    );
 
     const withoutLora = planPixelArt({
       prompt: "an explosion",
@@ -83,6 +85,8 @@ describe("planPixelArt", () => {
       models: { ...models, lora: undefined },
       outputDir: "C:/out/job",
     });
-    expect(withoutLora.dglPrompt).not.toMatch(/, pixel$/);
+    expect(withoutLora.dglPrompt).not.toMatch(
+      new RegExp(`, ${PIXEL_STYLE_TRIGGER}$`),
+    );
   });
 });

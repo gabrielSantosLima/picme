@@ -24,10 +24,10 @@ describe("pixel pack manifest", () => {
 
   it("resolves paths inside the pack root", () => {
     const paths = pixelPackPaths("C:/models/pixel");
-    expect(paths.sdxl.endsWith("pixelartdiffusionxl_spriteShaper.safetensors")).toBe(
-      true,
-    );
-    expect(paths.xlLora.endsWith("pixel-art-xl.safetensors")).toBe(true);
+    const lora = PIXEL_PACK_ITEMS.find((item) => item.id === "xlLora");
+    const sdxl = PIXEL_PACK_ITEMS.find((item) => item.id === "sdxl");
+    expect(paths.sdxl.endsWith(sdxl!.fileName)).toBe(true);
+    expect(paths.xlLora.endsWith(lora!.fileName)).toBe(true);
     expect(Object.keys(paths).sort()).toEqual(["sdxl", "xlLora"]);
   });
 });
