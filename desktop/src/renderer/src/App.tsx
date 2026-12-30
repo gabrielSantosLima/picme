@@ -162,8 +162,10 @@ export default function App() {
     const text = draft.trim();
     if (!text || generating || !activeSessionId) return;
     addUser(text);
+    const { pixelSize, ...rest } = options;
     void runPixelGeneration({
-      ...options,
+      ...rest,
+      ...(pixelSize ? { pixelSize } : {}),
       width: 1024,
       height: 1024,
       prompt: text,

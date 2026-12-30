@@ -45,6 +45,8 @@ const en = {
   "warning.seam": "Tile seams may be visible",
   "warning.bbox": "Bounding box moves between frames",
   "composer.stepsValue": "{steps} steps",
+  "composer.pixelOff": "Pixel off",
+  "composer.pixelSize": "Pixel {size}",
   "chat.placeholderReply":
     "The chat shell is ready. Image generation arrives in M1.",
   "chat.generating": "Generating…",
@@ -199,6 +201,8 @@ const pt: Record<MessageKey, string> = {
   "warning.seam": "As emendas do tile podem aparecer",
   "warning.bbox": "A bounding box muda entre frames",
   "composer.stepsValue": "{steps} passos",
+  "composer.pixelOff": "Pixel desligado",
+  "composer.pixelSize": "Pixel {size}",
   "chat.placeholderReply":
     "O shell do chat está pronto. A geração de imagens chega no M1.",
   "chat.generating": "Gerando…",

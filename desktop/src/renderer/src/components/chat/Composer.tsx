@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FiDownload,
+  FiGrid,
   FiHash,
   FiSend,
   FiSliders,
@@ -25,6 +26,13 @@ type Props = {
 };
 
 const SAMPLERS = ["euler_a", "euler", "dpm++2m", "ddim"];
+
+function nextPixelSize(current: number): 0 | 16 | 32 | 64 {
+  if (current === 0) return 64;
+  if (current === 64) return 32;
+  if (current === 32) return 16;
+  return 0;
+}
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[13px] text-zinc-200 outline-none transition focus:border-violet-400/50";
 
@@ -268,6 +276,20 @@ export function Composer({
                 }
                 onClick={() => setOptionsOpen((open) => !open)}
               />
+              <OptionButton
+                icon={<FiGrid />}
+                label={
+                  options.pixelSize
+                    ? t("composer.pixelSize", { size: options.pixelSize })
+                    : t("composer.pixelOff")
+                }
+                active={options.pixelSize > 0}
+                onClick={() =>
+                  onOptionsChange({
+                    pixelSize: nextPixelSize(options.pixelSize),
+                  })
+                }
+              />
             </div>
             {generating ? (
               <button
@@ -303,16 +325,22 @@ function OptionButton({
   icon,
   label,
   onClick,
+  active = false,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  active?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-2 py-1 text-[12px] text-zinc-500 transition hover:border-white/15 hover:text-zinc-300"
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] transition ${
+        active
+          ? "border-violet-400/50 bg-violet-400/15 text-violet-100"
+          : "border-white/5 bg-white/[0.02] text-zinc-500 hover:border-white/15 hover:text-zinc-300"
+      }`}
     >
       {icon}
       {label}
